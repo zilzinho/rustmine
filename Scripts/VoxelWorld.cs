@@ -14,6 +14,7 @@ public partial class VoxelWorld : Node3D
     public event Action? ReturnToMenu;
     public Vector2I SpawnPosition => _spawnPoint;
     public Vector3 PlayerPosition => _player is not null && IsInstanceValid(_player) ? _player.GlobalPosition : Vector3.Zero;
+    public bool IsNight { get; private set; }
 
     private FastNoiseLite _surface = null!;
     private FastNoiseLite _detail = null!;
@@ -348,6 +349,7 @@ public partial class VoxelWorld : Node3D
         double angle = phase * Math.PI * 2.0;
         float elevation = (float)Math.Sin(angle);
         float daylight = Mathf.SmoothStep(-0.16f, 0.14f, elevation);
+        IsNight = elevation < -0.12f;
         float elevationAngle = Mathf.Asin(Mathf.Clamp(elevation, -1f, 1f));
         _sun.Rotation = new Vector3(-elevationAngle, (float)(phase * Mathf.Tau), 0);
         _sun.LightEnergy = Mathf.Lerp(0.035f, 1.3f, daylight);

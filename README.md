@@ -39,7 +39,7 @@ O executável Godot precisa ser a edição .NET, não a edição padrão. O dire
 - Menu principal com arte original da Lumi e painel legível sobre o cenário.
 - Terreno procedural com chunks, colinas, áreas de grama, areia e neve, cavernas, minério e árvores com distribuição menos regular.
 - Criaturas voxel simples que caminham, mudam de direção e animam as pernas.
-- Criaturas sombrias hostis perseguem e atacam de perto; podem ser derrotadas com o ataque corpo a corpo e deixam gel curativo.
+- Criaturas sombrias hostis perseguem e atacam de perto; à noite enxergam mais longe, correm mais, causam mais dano e seus olhos brilham. Podem ser derrotadas com ataque corpo a corpo e deixam gel curativo.
 - Vida do jogador visível no HUD, dano com breve intervalo de proteção e retorno ao ponto inicial ao ser derrubado; a vida é salva junto com o mundo.
 - Carregamento e descarregamento gradual de chunks ao explorar.
 - Ciclo visual de dia e noite com iluminação e cores do céu dinâmicas; cada dia dura 20 minutos reais e o horário é salvo por mundo.
@@ -68,9 +68,8 @@ O mundo e as criaturas ainda usam formas voxel provisórias; a arte da Lumi est�
 ## Próximos passos
 
 1. Validar visualmente o ciclo dia/noite, combate e cura em uma sessão gráfica no Windows.
-2. Dar efeitos de jogo ao horário, como comportamento diferente das criaturas durante a noite.
-3. Ampliar a sobrevivência com mais criaturas, itens, receitas e progressão de ferramentas.
-4. Fortalecer salvamento de mundos e adicionar configurações de jogo.
-5. Melhorar modelos, animações, sons e direção visual original do projeto.
-6. Medir a geração de chunks e otimizar os pontos que afetem computadores modestos.
+2. Ampliar a sobrevivência com mais criaturas, itens, receitas e progressão de ferramentas.
+3. Fortalecer salvamento de mundos e adicionar configurações de jogo.
+4. Melhorar modelos, animações, sons e direção visual original do projeto.
+5. Medir a geração de chunks e otimizar os pontos que afetem computadores modestos.
 7. Só depois avaliar multiplayer próprio.

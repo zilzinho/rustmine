@@ -11,6 +11,8 @@ public partial class HostileCreature : CharacterBody3D
     private float _hopPhase;
     private MeshInstance3D _body = null!;
     private StandardMaterial3D _material = null!;
+    private StandardMaterial3D _eyeMaterial = null!;
+    private bool _lastNightState;
 
     public override void _Ready()
     {
@@ -25,24 +27,29 @@ public partial class HostileCreature : CharacterBody3D
         _material = new StandardMaterial3D { AlbedoColor = new Color("594786"), Roughness = 0.82f };
         _body = AddCube(new Vector3(0, 0.48f, 0), new Vector3(0.86f, 0.82f, 0.86f), _material);
         var dark = new StandardMaterial3D { AlbedoColor = new Color("231c38"), Roughness = 1 };
-        AddCube(new Vector3(-0.2f, 0.58f, -0.44f), new Vector3(0.12f, 0.15f, 0.05f), dark);
-        AddCube(new Vector3(0.2f, 0.58f, -0.44f), new Vector3(0.12f, 0.15f, 0.05f), dark);
+        _eyeMaterial = new StandardMaterial3D { AlbedoColor = new Color("302743"), Roughness = 0.9f };
+        AddCube(new Vector3(-0.2f, 0.58f, -0.44f), new Vector3(0.12f, 0.15f, 0.05f), _eyeMaterial);
+        AddCube(new Vector3(0.2f, 0.58f, -0.44f), new Vector3(0.12f, 0.15f, 0.05f), _eyeMaterial);
         AddCube(new Vector3(0, 0.34f, -0.45f), new Vector3(0.22f, 0.07f, 0.05f), dark);
+        UpdateNightAppearance();
     }
 
     public override void _PhysicsProcess(double delta)
     {
         _attackCooldown = Math.Max(0, _attackCooldown - (float)delta);
         _hopPhase += (float)delta * 5f;
+        UpdateNightAppearance();
         Vector3 toPlayer = World.PlayerPosition - GlobalPosition;
         toPlayer.Y = 0;
         float distance = toPlayer.Length();
         Vector3 velocity = Velocity;
-        if (distance is > 1.35f and < 14f)
+        float detectionRange = World.IsNight ? 20f : 14f;
+        float movementSpeed = World.IsNight ? 2.45f : 1.7f;
+        if (distance > 1.35f && distance < detectionRange)
         {
             Vector3 direction = toPlayer.Normalized();
-            velocity.X = direction.X * 1.7f;
-            velocity.Z = direction.Z * 1.7f;
+            velocity.X = direction.X * movementSpeed;
+            velocity.Z = direction.Z * movementSpeed;
             Rotation = new Vector3(0, Mathf.Atan2(-direction.X, -direction.Z), 0);
             if (IsOnFloor() && _hopPhase % 1.1f < 0.12f) velocity.Y = 4.2f;
         }
@@ -57,8 +64,8 @@ public partial class HostileCreature : CharacterBody3D
 
         if (distance <= 1.45f && _attackCooldown <= 0)
         {
-            _attackCooldown = 1.25f;
-            World.PlayerTakeDamage(8);
+            _attackCooldown = World.IsNight ? 1.0f : 1.25f;
+            World.PlayerTakeDamage(World.IsNight ? 12 : 8);
         }
         float squash = IsOnFloor() ? 1f + Mathf.Sin(_hopPhase * 2f) * 0.035f : 1f;
         _body.Scale = new Vector3(1f / squash, squash, 1f / squash);
@@ -81,6 +88,16 @@ public partial class HostileCreature : CharacterBody3D
             away = away.Normalized();
             Velocity = new Vector3(away.X * 3f, 2.2f, away.Z * 3f);
         }
+    }
+
+    private void UpdateNightAppearance()
+    {
+        if (_eyeMaterial is null || _lastNightState == World.IsNight) return;
+        _lastNightState = World.IsNight;
+        _eyeMaterial.AlbedoColor = World.IsNight ? new Color("ff7757") : new Color("302743");
+        _eyeMaterial.EmissionEnabled = World.IsNight;
+        _eyeMaterial.Emission = new Color("ff3f26");
+        _eyeMaterial.EmissionEnergyMultiplier = World.IsNight ? 1.8f : 0f;
     }
 
     private MeshInstance3D AddCube(Vector3 position, Vector3 size, Material material)
