@@ -23,7 +23,13 @@ public partial class Main : Control
 
     public override void _UnhandledInput(InputEvent @event)
     {
-        if (@event.IsActionPressed("ui_cancel") && _world is not null)
+        if (_world is null) return;
+        if (@event is InputEventKey key && key.Pressed && !key.Echo && key.Keycode == Key.E)
+        {
+            _world.ToggleInventory();
+            GetViewport().SetInputAsHandled();
+        }
+        else if (@event.IsActionPressed("ui_cancel"))
         {
             _world.TogglePause();
             GetViewport().SetInputAsHandled();
@@ -92,7 +98,7 @@ public partial class Main : Control
 
         var controls = new Label
         {
-            Text = "WASD mover • Espaço pular • Mouse olhar\nF/clique esquerdo minerar • R/clique direito colocar\n1–8 selecionar bloco • Esc pausar",
+            Text = "WASD mover • Espaço pular • Mouse olhar\nF/clique esquerdo minerar • R/clique direito colocar\n1–8 selecionar rápido • E inventário • Esc pausa",
             HorizontalAlignment = HorizontalAlignment.Center,
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
             CustomMinimumSize = new Vector2(440, 0)

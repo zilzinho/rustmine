@@ -9,6 +9,7 @@ public partial class PlayerController : CharacterBody3D
     private RayCast3D _ray = null!;
     private float _pitch = -0.48f;
     private static readonly byte[] HotbarBlocks = [VoxelWorld.Grass, VoxelWorld.Dirt, VoxelWorld.Stone, VoxelWorld.Sand, VoxelWorld.Snow, VoxelWorld.Ore, VoxelWorld.Log, VoxelWorld.Leaves];
+    public const int HotbarSlotCount = 8;
     private readonly Dictionary<byte, int> _inventory = [];
     private int _selectedSlot;
     private bool _groundedLastFrame;
@@ -93,7 +94,9 @@ public partial class PlayerController : CharacterBody3D
     private byte SelectedBlock => HotbarBlocks[_selectedSlot];
     public IReadOnlyDictionary<byte, int> Inventory => _inventory;
     public int SelectedCount => _inventory.GetValueOrDefault(SelectedBlock);
-    public string SelectedBlockName => SelectedBlock switch
+    public string SelectedBlockName => SelectedName(SelectedBlock);
+
+    private static string SelectedName(byte block) => block switch
     {
         VoxelWorld.Grass => "Grama", VoxelWorld.Dirt => "Terra", VoxelWorld.Stone => "Pedra",
         VoxelWorld.Sand => "Areia", VoxelWorld.Snow => "Neve", VoxelWorld.Ore => "Minério",
@@ -102,6 +105,14 @@ public partial class PlayerController : CharacterBody3D
 
     public string HotbarText => string.Join("  ", HotbarBlocks.Select((block, index) =>
         $"[{index + 1} {ShortName(block)}:{_inventory.GetValueOrDefault(block)}]"));
+
+    public string GetHotbarEntryName(int slot) => SelectedName(HotbarBlocks[slot]);
+    public int GetHotbarEntryCount(int slot) => _inventory.GetValueOrDefault(HotbarBlocks[slot]);
+    public bool IsHotbarSlotSelected(int slot) => slot == _selectedSlot;
+    public void SelectHotbarSlot(int slot)
+    {
+        if (slot >= 0 && slot < HotbarBlocks.Length) _selectedSlot = slot;
+    }
 
     public void LoadInventory(IReadOnlyDictionary<byte, int> inventory)
     {

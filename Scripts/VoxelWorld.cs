@@ -31,6 +31,8 @@ public partial class VoxelWorld : Node3D
     private StandardMaterial3D _terrainMaterial = null!;
     private bool _saved;
     private Control _pauseOverlay = null!;
+    private Control _inventoryOverlay = null!;
+    private readonly List<Button> _inventoryButtons = [];
 
     public StandardMaterial3D TerrainMaterial => _terrainMaterial;
 
@@ -336,6 +338,44 @@ public partial class VoxelWorld : Node3D
         var saveExit = new Button { Text = "SALVAR E VOLTAR AO MENU", CustomMinimumSize = new Vector2(300, 44) };
         saveExit.Pressed += SaveAndExit;
         buttons.AddChild(saveExit);
+
+        _inventoryOverlay = new ColorRect { Color = new Color(0.015f, 0.035f, 0.05f, 0.76f), Visible = false, ProcessMode = Node.ProcessModeEnum.Always };
+        _inventoryOverlay.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        layer.AddChild(_inventoryOverlay);
+        var inventoryCenter = new CenterContainer();
+        inventoryCenter.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        _inventoryOverlay.AddChild(inventoryCenter);
+        var inventoryPanel = new PanelContainer { CustomMinimumSize = new Vector2(700, 0) };
+        inventoryPanel.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+        {
+            BgColor = new Color("152932"), CornerRadiusTopLeft = 16, CornerRadiusTopRight = 16,
+            CornerRadiusBottomLeft = 16, CornerRadiusBottomRight = 16,
+            ContentMarginLeft = 24, ContentMarginRight = 24, ContentMarginTop = 24, ContentMarginBottom = 24
+        });
+        inventoryCenter.AddChild(inventoryPanel);
+        var inventoryLayout = new VBoxContainer();
+        inventoryLayout.AddThemeConstantOverride("separation", 16);
+        inventoryPanel.AddChild(inventoryLayout);
+        var inventoryTitle = new Label { Text = "INVENTÁRIO", HorizontalAlignment = HorizontalAlignment.Center };
+        inventoryTitle.AddThemeFontSizeOverride("font_size", 28);
+        inventoryTitle.AddThemeColorOverride("font_color", new Color("b9f2a2"));
+        inventoryLayout.AddChild(inventoryTitle);
+        var inventoryHint = new Label { Text = "Escolha um bloco para equipar • E ou Esc fecha", HorizontalAlignment = HorizontalAlignment.Center };
+        inventoryHint.AddThemeColorOverride("font_color", new Color("c9d6d9"));
+        inventoryLayout.AddChild(inventoryHint);
+        var grid = new GridContainer { Columns = 4 };
+        grid.AddThemeConstantOverride("h_separation", 10);
+        grid.AddThemeConstantOverride("v_separation", 10);
+        inventoryLayout.AddChild(grid);
+        for (int slot = 0; slot < PlayerController.HotbarSlotCount; slot++)
+        {
+            int selectedSlot = slot;
+            var itemButton = new Button { CustomMinimumSize = new Vector2(150, 58), FocusMode = Control.FocusModeEnum.All };
+            itemButton.Pressed += () => SelectInventorySlot(selectedSlot);
+            _inventoryButtons.Add(itemButton);
+            grid.AddChild(itemButton);
+        }
+        RefreshInventoryUi();
     }
 
     private void UpdateHud()
@@ -346,10 +386,48 @@ public partial class VoxelWorld : Node3D
 
     public void TogglePause()
     {
+        if (_inventoryOverlay.Visible)
+        {
+            CloseInventory();
+            return;
+        }
         bool pause = !_pauseOverlay.Visible;
         _pauseOverlay.Visible = pause;
         GetTree().Paused = pause;
         Input.MouseMode = pause ? Input.MouseModeEnum.Visible : Input.MouseModeEnum.Captured;
+    }
+
+    public void ToggleInventory()
+    {
+        if (_pauseOverlay.Visible) return;
+        bool open = !_inventoryOverlay.Visible;
+        _inventoryOverlay.Visible = open;
+        if (open) RefreshInventoryUi();
+        GetTree().Paused = open;
+        Input.MouseMode = open ? Input.MouseModeEnum.Visible : Input.MouseModeEnum.Captured;
+    }
+
+    private void CloseInventory()
+    {
+        _inventoryOverlay.Visible = false;
+        GetTree().Paused = false;
+        Input.MouseMode = Input.MouseModeEnum.Captured;
+    }
+
+    private void SelectInventorySlot(int slot)
+    {
+        _player.SelectHotbarSlot(slot);
+        CloseInventory();
+        UpdateHud();
+    }
+
+    private void RefreshInventoryUi()
+    {
+        for (int slot = 0; slot < _inventoryButtons.Count; slot++)
+        {
+            string marker = _player.IsHotbarSlotSelected(slot) ? "✓ " : "";
+            _inventoryButtons[slot].Text = $"{marker}{slot + 1}  {_player.GetHotbarEntryName(slot)}\n{_player.GetHotbarEntryCount(slot)} / 64";
+        }
     }
 
     private void SpawnCreatures()
