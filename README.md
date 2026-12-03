@@ -1,4 +1,4 @@
-# Voxel Frontier
+# Cubária
 
 Um protótipo original de jogo voxel feito em Rust com Bevy.
 
@@ -30,10 +30,10 @@ cargo run
 cargo build --release
 ```
 
-O executável será criado em:
+O executável Cubária será criado em:
 
 ```text
-target/release/voxel_frontier.exe
+target/release/cubaria.exe
 ```
 
 ## Controles

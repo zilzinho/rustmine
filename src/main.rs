@@ -394,7 +394,7 @@ fn main() {
         })
         .add_plugins(DefaultPlugins.set(WindowPlugin {
             primary_window: Some(Window {
-                title: "Voxel Frontier — Rust Edition".into(),
+                title: "Cubária — Mundo de Blocos".into(),
                 resolution: (1280_f32, 720_f32).into(),
                 ..default()
             }),
@@ -522,7 +522,7 @@ fn setup(
         ))
         .with_children(|menu| {
             menu.spawn((
-                Text::new("VOXEL FRONTIER"),
+                Text::new("CUBÁRIA"),
                 TextFont {
                     font_size: 56.0,
                     ..default()
