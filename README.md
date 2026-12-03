@@ -24,7 +24,7 @@ O executável Godot precisa ser a edição .NET, não a edição padrão. O dire
 - **Espaço**: pular
 - **Shift**: correr
 - **Mouse**: olhar
-- **Clique esquerdo** ou **F**: quebrar bloco
+- **Segurar clique esquerdo** ou tocar **F**: minerar o bloco na mira; o progresso é mantido enquanto a mira fica no mesmo bloco
 - **Clique direito** ou **R**: colocar o bloco selecionado
 - **1–8**: escolher grama, terra, pedra, areia, neve, minério, tronco ou folhas
 - **E**: abrir/fechar o inventário; clique em um slot para equipar
@@ -39,16 +39,16 @@ O executável Godot precisa ser a edição .NET, não a edição padrão. O dire
 - Criaturas voxel simples que caminham, mudam de direção e animam as pernas.
 - Carregamento e descarregamento gradual de chunks ao explorar.
 - Personagem em primeira pessoa com gravidade, colisão, pulo e corrida.
-- Mineração e colocação de blocos com seleção direta na grade voxel.
+- Mineração com tempo por tipo de bloco, progresso no HUD e colocação com seleção direta na grade voxel.
 - Inventário inicial com oito pilhas de blocos: minerar coleta até 64 por tipo, e colocar consome uma unidade.
 - Painel de inventário com contagem de cada pilha e seleção do bloco equipado.
-- Receitas iniciais para transformar troncos em tábuas, tábuas em gravetos e criar uma picareta de pedra.
+- Receitas iniciais para transformar troncos em tábuas, tábuas em gravetos e criar uma picareta de pedra; a picareta acelera a mineração de pedra e minério.
 - Salvamento local das alterações de blocos e das quantidades do inventário ao voltar ao menu ou fechar o jogo.
 - HUD com seed, posição, bloco selecionado, chunks e criaturas próximos.
 
 ## Ainda em desenvolvimento
 
-O inventário ainda não tem divisão de pilhas, coleta de itens caídos ou atalhos para outros itens. A picareta é fabricável, mas ainda não altera velocidade ou capacidade de mineração. Mais receitas e progressão; combate; mais criaturas; ciclo dia/noite; efeitos sonoros; configurações; localização em inglês e espanhol; otimizações adicionais para geração de chunks também estão em desenvolvimento. Não há multiplayer nesta versão.
+O inventário ainda não tem divisão de pilhas, coleta de itens caídos ou atalhos para outros itens. A picareta de pedra ainda não tem durabilidade e não pode ser equipada na hotbar. Mais receitas e progressão; combate; mais criaturas; ciclo dia/noite; efeitos sonoros; configurações; localização em inglês e espanhol; otimizações adicionais para geração de chunks também estão em desenvolvimento. Não há multiplayer nesta versão.
 
 O mundo e as criaturas ainda usam formas voxel provisórias; a arte da Lumi está aplicada ao menu, não como personagem controlável em terceira pessoa.
 
@@ -63,7 +63,7 @@ O mundo e as criaturas ainda usam formas voxel provisórias; a arte da Lumi est�
 
 1. Validar e melhorar a experiência inicial no Windows.
 2. Implementar itens caídos e coleta por proximidade.
-3. Dar efeitos de mineração às ferramentas e ampliar a progressão de sobrevivência.
+3. Ampliar ferramentas, receitas e progressão de sobrevivência.
 4. Fortalecer salvamento de mundos, configurações e testes de regressão.
 5. Melhorar modelos, animações e direção visual original do projeto.
 6. Medir a geração de chunks e otimizar os pontos que afetem computadores modestos.

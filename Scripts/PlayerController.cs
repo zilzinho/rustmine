@@ -15,6 +15,10 @@ public partial class PlayerController : CharacterBody3D
     private readonly Dictionary<byte, int> _inventory = [];
     private int _selectedSlot;
     private bool _groundedLastFrame;
+    private bool _mineHeld;
+    private Vector3I? _breakingBlock;
+    private float _breakProgress;
+    private float _tapMiningCredit;
     public string ActionFeedback { get; private set; } = "Mira livre";
 
     public override void _Ready()
@@ -41,7 +45,20 @@ public partial class PlayerController : CharacterBody3D
             _pitch = Mathf.Clamp(_pitch - motion.Relative.Y * 0.0024f, -1.52f, 1.52f);
             _camera.Rotation = new Vector3(_pitch, 0, 0);
         }
-        if (@event is InputEventMouseButton mouse && mouse.Pressed && mouse.ButtonIndex is MouseButton.Left or MouseButton.Right)
+        if (@event is InputEventMouseButton mouse && mouse.ButtonIndex == MouseButton.Left)
+        {
+            _mineHeld = mouse.Pressed;
+            if (!mouse.Pressed) return;
+            if (Input.MouseMode != Input.MouseModeEnum.Captured)
+            {
+                Input.MouseMode = Input.MouseModeEnum.Captured;
+                ActionFeedback = "Mouse capturado";
+                GetViewport().SetInputAsHandled();
+                return;
+            }
+            GetViewport().SetInputAsHandled();
+        }
+        if (@event is InputEventMouseButton rightMouse && rightMouse.Pressed && rightMouse.ButtonIndex == MouseButton.Right)
         {
             if (Input.MouseMode != Input.MouseModeEnum.Captured)
             {
@@ -50,20 +67,85 @@ public partial class PlayerController : CharacterBody3D
                 GetViewport().SetInputAsHandled();
                 return;
             }
-            if (mouse.ButtonIndex == MouseButton.Left) Mine();
-            if (mouse.ButtonIndex == MouseButton.Right) Place();
+            Place();
         }
-        if (@event is InputEventKey key && key.Pressed && !key.Echo)
+        if (@event is InputEventKey key && key.Keycode == Key.F)
         {
-            if (Input.MouseMode == Input.MouseModeEnum.Captured && key.Keycode == Key.F) Mine();
-            if (Input.MouseMode == Input.MouseModeEnum.Captured && key.Keycode == Key.R) Place();
-            int slot = key.Keycode switch
+            if (!key.Pressed) { _mineHeld = false; return; }
+            if (key.Echo) return;
+            if (Input.MouseMode == Input.MouseModeEnum.Captured)
+            {
+                _mineHeld = true;
+                _tapMiningCredit += 0.2f;
+            }
+        }
+        if (@event is InputEventKey keyAction && keyAction.Pressed && !keyAction.Echo)
+        {
+            if (Input.MouseMode == Input.MouseModeEnum.Captured && keyAction.Keycode == Key.R) Place();
+            int slot = keyAction.Keycode switch
             {
                 Key.Key1 => 0, Key.Key2 => 1, Key.Key3 => 2, Key.Key4 => 3,
                 Key.Key5 => 4, Key.Key6 => 5, Key.Key7 => 6, Key.Key8 => 7,
                 _ => -1
             };
             if (slot >= 0) _selectedSlot = slot;
+        }
+    }
+
+    public override void _Process(double delta)
+    {
+        if (Input.MouseMode != Input.MouseModeEnum.Captured || GetTree().Paused)
+        {
+            _mineHeld = false;
+            _tapMiningCredit = 0;
+            return;
+        }
+
+        bool tapCredit = _tapMiningCredit > 0;
+        if (!_mineHeld && !tapCredit) return;
+        if (!TryGetHitBlock(out var position, out _))
+        {
+            ResetMining("Mira livre");
+            _tapMiningCredit = 0;
+            return;
+        }
+
+        byte block = World.GetBlock(position)!.Value;
+        if (_inventory.GetValueOrDefault(block) >= 64)
+        {
+            ResetMining("Pilha cheia; bloco não coletado");
+            _tapMiningCredit = 0;
+            return;
+        }
+        if (_breakingBlock != position)
+        {
+            _breakingBlock = position;
+            _breakProgress = 0;
+        }
+        float work = _mineHeld ? (float)delta : 0f;
+        work += Math.Min(_tapMiningCredit, 0.2f);
+        _tapMiningCredit = Math.Max(0, _tapMiningCredit - 0.2f);
+        _breakProgress += work;
+
+        float required = block switch
+        {
+            VoxelWorld.Stone => 1.1f,
+            VoxelWorld.Ore => 1.4f,
+            VoxelWorld.Log => 0.55f,
+            _ => 0.35f
+        };
+        bool pickaxeApplies = block is VoxelWorld.Stone or VoxelWorld.Ore;
+        if (pickaxeApplies && _inventory.GetValueOrDefault(VoxelWorld.StonePickaxe) > 0) required *= 0.3f;
+        if (_breakProgress >= required)
+        {
+            CollectBlock(position, block);
+            _breakingBlock = null;
+            _breakProgress = 0;
+        }
+        else
+        {
+            int percent = Mathf.Clamp(Mathf.RoundToInt(_breakProgress / required * 100), 0, 99);
+            ActionFeedback = $"Minerando {ShortName(block)}: {percent}%";
         }
     }
 
@@ -182,12 +264,16 @@ public partial class PlayerController : CharacterBody3D
 
     public string AimStatus => _ray.IsColliding() ? $"Mira: {_ray.GetCollider()?.GetType().Name}" : "Mira livre";
 
-    private void Mine()
+    private void ResetMining(string message)
     {
-        if (!TryGetHitBlock(out var position, out _)) { ActionFeedback = "Nenhum bloco na mira"; return; }
-        byte block = World.GetBlock(position)!.Value;
+        _breakingBlock = null;
+        _breakProgress = 0;
+        ActionFeedback = message;
+    }
+
+    private void CollectBlock(Vector3I position, byte block)
+    {
         int count = _inventory.GetValueOrDefault(block);
-        if (count >= 64) { ActionFeedback = "Pilha cheia; bloco não coletado"; return; }
         World.SetBlock(position, null);
         _inventory[block] = count + 1;
         ActionFeedback = $"Coletou {ShortName(block)} ({count + 1}/64)";
