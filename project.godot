@@ -6,6 +6,9 @@ config/name="LumiCraft"
 run/main_scene="res://Scenes/Main.tscn"
 config/features=PackedStringArray("4.7", "C#")
 
+[dotnet]
+project/assembly_name="LumiCraft"
+
 [display]
 window/size/viewport_width=1280
 window/size/viewport_height=720

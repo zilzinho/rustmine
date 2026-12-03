@@ -10,7 +10,7 @@ LumiCraft é um sandbox voxel original em desenvolvimento. A nova versão usa Go
 Pela linha de comando, com o executável da edição .NET no `PATH`:
 
 ```powershell
-dotnet build LumiCraft.csproj
+dotnet build LumiCraft.sln
 godot --path .
 ```
 
@@ -66,10 +66,9 @@ O mundo e as criaturas ainda usam formas voxel provisórias; a arte da Lumi est�
 
 ## Próximos passos
 
-1. Validar e melhorar a experiência inicial no Windows.
-2. Implementar itens caídos e coleta por proximidade.
-3. Ampliar a sobrevivência com cura, mais criaturas e progressão de ferramentas.
-4. Fortalecer salvamento de mundos, configurações e testes de regressão.
-5. Melhorar modelos, animações e direção visual original do projeto.
-6. Medir a geração de chunks e otimizar os pontos que afetem computadores modestos.
-7. Só depois avaliar multiplayer próprio.
+1. Completar a validação da experiência inicial, combate e cura em uma sessão gráfica no Windows.
+2. Ampliar a sobrevivência com mais criaturas, itens, receitas e progressão de ferramentas.
+3. Fortalecer salvamento de mundos e adicionar configurações de jogo.
+4. Melhorar modelos, animações, sons e direção visual original do projeto.
+5. Medir a geração de chunks e otimizar os pontos que afetem computadores modestos.
+6. Só depois avaliar multiplayer próprio.
