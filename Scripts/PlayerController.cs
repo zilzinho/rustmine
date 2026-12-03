@@ -304,7 +304,7 @@ public partial class PlayerController : CharacterBody3D
         return $"{ingredients}   →   {definition.ResultCount} {ItemName(definition.Result)}";
     }
 
-    public string OtherItemsText => $"Outros itens: Tábuas {_inventory.GetValueOrDefault(VoxelWorld.Planks)}   •   Gravetos {_inventory.GetValueOrDefault(VoxelWorld.Sticks)}   •   Gel sombrio {_inventory.GetValueOrDefault(VoxelWorld.SlimeGel)}   •   Picareta de pedra {_inventory.GetValueOrDefault(VoxelWorld.StonePickaxe)}";
+    public string OtherItemsText => $"Outros itens: Tábuas {_inventory.GetValueOrDefault(VoxelWorld.Planks)}   •   Gravetos {_inventory.GetValueOrDefault(VoxelWorld.Sticks)}   •   Gel curativo {_inventory.GetValueOrDefault(VoxelWorld.SlimeGel)}   •   Picareta de pedra {_inventory.GetValueOrDefault(VoxelWorld.StonePickaxe)}";
     public static string GetItemDisplayName(byte item) => ItemName(item);
     public void SetActionFeedback(string message) => ActionFeedback = message;
 
@@ -331,6 +331,29 @@ public partial class PlayerController : CharacterBody3D
         if (_attackCooldown > 0 || Input.MouseMode != Input.MouseModeEnum.Captured || GetTree().Paused) return false;
         _attackCooldown = 0.42f;
         return World.TryHitHostile();
+    }
+
+    public bool TryUseHealingGel()
+    {
+        if (Input.MouseMode != Input.MouseModeEnum.Captured || GetTree().Paused) return false;
+        int gel = _inventory.GetValueOrDefault(VoxelWorld.SlimeGel);
+        if (gel <= 0)
+        {
+            ActionFeedback = "Você não tem gel curativo";
+            return false;
+        }
+        if (_health >= MaxHealth)
+        {
+            ActionFeedback = "Sua vida já está cheia";
+            return false;
+        }
+        if (gel == 1) _inventory.Remove(VoxelWorld.SlimeGel);
+        else _inventory[VoxelWorld.SlimeGel] = gel - 1;
+        int restored = Math.Min(25, MaxHealth - _health);
+        _health += restored;
+        World.MarkSaveDirty();
+        ActionFeedback = $"Usou gel curativo: +{restored} de vida";
+        return true;
     }
 
     public void TakeDamage(int amount)
@@ -370,7 +393,7 @@ public partial class PlayerController : CharacterBody3D
         VoxelWorld.Sand => "Areia", VoxelWorld.Snow => "Neve", VoxelWorld.Ore => "Minério",
         VoxelWorld.Log => "Tronco", VoxelWorld.Leaves => "Folhas", VoxelWorld.Planks => "Tábuas",
         VoxelWorld.Sticks => "Gravetos", VoxelWorld.StonePickaxe => "Picareta de pedra",
-        VoxelWorld.SlimeGel => "Gel sombrio", _ => "Item"
+        VoxelWorld.SlimeGel => "Gel curativo", _ => "Item"
     };
 
     public string AimStatus => _ray.IsColliding() ? $"Mira: {_ray.GetCollider()?.GetType().Name}" : "Mira livre";

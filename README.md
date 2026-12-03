@@ -26,6 +26,7 @@ O executável Godot precisa ser a edição .NET, não a edição padrão. O dire
 - **Mouse**: olhar
 - **Segurar clique esquerdo** ou tocar **F**: minerar o bloco na mira; o progresso é mantido enquanto a mira fica no mesmo bloco
 - **Q**: atacar a criatura hostil mais próxima à sua frente
+- **H**: usar gel curativo e recuperar até 25 pontos de vida
 - **Clique direito** ou **R**: colocar o bloco selecionado
 - **1–8**: escolher grama, terra, pedra, areia, neve, minério, tronco ou folhas
 - **E**: abrir/fechar o inventário; clique em um slot para selecionar blocos e no botão da picareta para equipar/guardar
@@ -38,7 +39,7 @@ O executável Godot precisa ser a edição .NET, não a edição padrão. O dire
 - Menu principal com arte original da Lumi e painel legível sobre o cenário.
 - Terreno procedural com chunks, colinas, áreas de grama, areia e neve, cavernas, minério e árvores com distribuição menos regular.
 - Criaturas voxel simples que caminham, mudam de direção e animam as pernas.
-- Criaturas sombrias hostis perseguem e atacam de perto; podem ser derrotadas com o ataque corpo a corpo e deixam gel sombrio.
+- Criaturas sombrias hostis perseguem e atacam de perto; podem ser derrotadas com o ataque corpo a corpo e deixam gel curativo.
 - Vida do jogador visível no HUD, dano com breve intervalo de proteção e retorno ao ponto inicial ao ser derrubado; a vida é salva junto com o mundo.
 - Carregamento e descarregamento gradual de chunks ao explorar.
 - Personagem em primeira pessoa com gravidade, colisão, pulo e corrida.
@@ -52,7 +53,7 @@ O executável Godot precisa ser a edição .NET, não a edição padrão. O dire
 
 ## Ainda em desenvolvimento
 
-O inventário ainda não tem divisão manual de pilhas ou atalhos para outros itens. A picareta de pedra tem durabilidade, mas ainda não há outros níveis ou tipos de ferramenta. O combate ainda tem apenas um tipo de inimigo e não há armaduras, fome ou outros itens de cura. Mais receitas e progressão; mais criaturas; ciclo dia/noite; efeitos sonoros; configurações; localização em inglês e espanhol; otimizações adicionais para geração de chunks também estão em desenvolvimento. Não há multiplayer nesta versão.
+O inventário ainda não tem divisão manual de pilhas ou atalhos para outros itens. A picareta de pedra tem durabilidade, mas ainda não há outros níveis ou tipos de ferramenta. O combate ainda tem apenas um tipo de inimigo; não há armaduras ou fome. Mais receitas e progressão; mais criaturas; ciclo dia/noite; efeitos sonoros; configurações; localização em inglês e espanhol; otimizações adicionais para geração de chunks também estão em desenvolvimento. Não há multiplayer nesta versão.
 
 O mundo e as criaturas ainda usam formas voxel provisórias; a arte da Lumi está aplicada ao menu, não como personagem controlável em terceira pessoa.
 

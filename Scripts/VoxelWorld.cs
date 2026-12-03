@@ -259,6 +259,7 @@ public partial class VoxelWorld : Node3D
     }
 
     public bool TryPlayerAttack() => _player is not null && IsInstanceValid(_player) && _player.TryStartAttack();
+    public bool TryUseHealingGel() => _player is not null && IsInstanceValid(_player) && _player.TryUseHealingGel();
 
     public bool TryHitHostile()
     {
