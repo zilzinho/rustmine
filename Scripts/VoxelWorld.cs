@@ -20,6 +20,7 @@ public partial class VoxelWorld : Node3D
     private FastNoiseLite _forest = null!;
     private readonly Dictionary<Vector3I, byte?> _edits = [];
     private readonly Dictionary<Vector2I, VoxelChunk> _chunks = [];
+    private readonly List<DroppedItem> _droppedItems = [];
     private readonly HashSet<Vector2I> _queuedSet = [];
     private readonly Queue<Vector2I> _queue = [];
     private readonly HashSet<Vector2I> _dirty = [];
@@ -49,6 +50,10 @@ public partial class VoxelWorld : Node3D
         _terrainMaterial = CreateTerrainMaterial();
         CreateEnvironment();
         CreatePlayer();
+        if (LoadExisting)
+            foreach (var item in SaveStore.LoadDroppedItems(Seed))
+                if (item.Item is >= Grass and <= Leaves && item.Count > 0 && item.Count <= 64)
+                    SpawnDroppedItem(new Vector3(item.X, item.Y, item.Z), (byte)item.Item, item.Count);
         CreateInterface();
         SpawnCreatures();
     }
@@ -200,8 +205,48 @@ public partial class VoxelWorld : Node3D
     private void Save()
     {
         if (_saved || Seed == 0) return;
-        SaveStore.Save(Seed, _edits, _player.Inventory);
+        SaveStore.Save(Seed, _edits, _player.Inventory, _droppedItems.Where(item => IsInstanceValid(item)).Select(item => new SaveStore.DroppedItemData
+        {
+            Item = item.Item, Count = item.Count,
+            X = item.SavePosition.X, Y = item.SavePosition.Y, Z = item.SavePosition.Z
+        }));
         _saved = true;
+    }
+
+    public void SpawnDroppedItem(Vector3 position, byte item, int count)
+    {
+        if (count <= 0) return;
+        var dropped = new DroppedItem { World = this, Position = position, Item = item, Count = count };
+        _droppedItems.Add(dropped);
+        AddChild(dropped);
+        _saved = false;
+    }
+
+    public void MarkSaveDirty() => _saved = false;
+
+    public bool IsPlayerNear(DroppedItem item, float distance) =>
+        _player is not null && IsInstanceValid(_player) &&
+        item.GlobalPosition.DistanceTo(_player.GlobalPosition + Vector3.Up * 0.55f) <= distance;
+
+    public bool TryCollectDroppedItem(DroppedItem item)
+    {
+        if (!IsInstanceValid(item) || !IsPlayerNear(item, 1.35f)) return false;
+        int accepted = _player.AddItems(item.Item, item.Count);
+        if (accepted <= 0) return false;
+        item.Count -= accepted;
+        _saved = false;
+        if (item.Count == 0)
+        {
+            _droppedItems.Remove(item);
+            item.QueueFree();
+        }
+        _player.SetActionFeedback($"Coletou {PlayerController.GetItemDisplayName(item.Item)} x{accepted}");
+        return true;
+    }
+
+    public void SetItemPickupFeedback(string message)
+    {
+        if (_player is not null && IsInstanceValid(_player)) _player.SetActionFeedback(message);
     }
 
     private void CreateEnvironment()

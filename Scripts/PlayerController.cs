@@ -111,12 +111,6 @@ public partial class PlayerController : CharacterBody3D
         }
 
         byte block = World.GetBlock(position)!.Value;
-        if (_inventory.GetValueOrDefault(block) >= 64)
-        {
-            ResetMining("Pilha cheia; bloco não coletado");
-            _tapMiningCredit = 0;
-            return;
-        }
         if (_breakingBlock != position)
         {
             _breakingBlock = position;
@@ -224,6 +218,7 @@ public partial class PlayerController : CharacterBody3D
             else _inventory[item.Item] = remaining;
         }
         _inventory[definition.Result] = _inventory.GetValueOrDefault(definition.Result) + definition.ResultCount;
+        World.MarkSaveDirty();
         return true;
     }
 
@@ -239,12 +234,22 @@ public partial class PlayerController : CharacterBody3D
     }
 
     public string OtherItemsText => $"Outros itens: Tábuas {_inventory.GetValueOrDefault(VoxelWorld.Planks)}   •   Gravetos {_inventory.GetValueOrDefault(VoxelWorld.Sticks)}   •   Picareta de pedra {_inventory.GetValueOrDefault(VoxelWorld.StonePickaxe)}";
+    public static string GetItemDisplayName(byte item) => ItemName(item);
+    public void SetActionFeedback(string message) => ActionFeedback = message;
 
     public void LoadInventory(IReadOnlyDictionary<byte, int> inventory)
     {
         _inventory.Clear();
         foreach (var pair in inventory)
             if (pair.Value > 0) _inventory[pair.Key] = Math.Min(64, pair.Value);
+    }
+
+    public int AddItems(byte item, int amount)
+    {
+        int current = _inventory.GetValueOrDefault(item);
+        int accepted = Math.Min(Math.Max(0, amount), 64 - current);
+        if (accepted > 0) _inventory[item] = current + accepted;
+        return accepted;
     }
 
     private static string ShortName(byte block) => block switch
@@ -273,10 +278,9 @@ public partial class PlayerController : CharacterBody3D
 
     private void CollectBlock(Vector3I position, byte block)
     {
-        int count = _inventory.GetValueOrDefault(block);
         World.SetBlock(position, null);
-        _inventory[block] = count + 1;
-        ActionFeedback = $"Coletou {ShortName(block)} ({count + 1}/64)";
+        World.SpawnDroppedItem(new Vector3(position.X + 0.5f, position.Y + 0.18f, position.Z + 0.5f), block, 1);
+        ActionFeedback = $"Quebrou {ShortName(block)}; item no chão";
     }
 
     private void Place()

@@ -40,7 +40,8 @@ O executável Godot precisa ser a edição .NET, não a edição padrão. O dire
 - Carregamento e descarregamento gradual de chunks ao explorar.
 - Personagem em primeira pessoa com gravidade, colisão, pulo e corrida.
 - Mineração com tempo por tipo de bloco, progresso no HUD e colocação com seleção direta na grade voxel.
-- Inventário inicial com oito pilhas de blocos: minerar coleta até 64 por tipo, e colocar consome uma unidade.
+- Inventário inicial com oito pilhas de blocos, pilhas de até 64 e consumo ao colocar blocos.
+- Blocos minerados viram itens visíveis no chão, são coletados ao chegar perto e continuam no mundo quando a pilha do inventário está cheia.
 - Painel de inventário com contagem de cada pilha e seleção do bloco equipado.
 - Receitas iniciais para transformar troncos em tábuas, tábuas em gravetos e criar uma picareta de pedra; a picareta acelera a mineração de pedra e minério.
 - Salvamento local das alterações de blocos e das quantidades do inventário ao voltar ao menu ou fechar o jogo.
@@ -48,7 +49,7 @@ O executável Godot precisa ser a edição .NET, não a edição padrão. O dire
 
 ## Ainda em desenvolvimento
 
-O inventário ainda não tem divisão de pilhas, coleta de itens caídos ou atalhos para outros itens. A picareta de pedra ainda não tem durabilidade e não pode ser equipada na hotbar. Mais receitas e progressão; combate; mais criaturas; ciclo dia/noite; efeitos sonoros; configurações; localização em inglês e espanhol; otimizações adicionais para geração de chunks também estão em desenvolvimento. Não há multiplayer nesta versão.
+O inventário ainda não tem divisão manual de pilhas ou atalhos para outros itens. A picareta de pedra ainda não tem durabilidade e não pode ser equipada na hotbar. Mais receitas e progressão; combate; mais criaturas; ciclo dia/noite; efeitos sonoros; configurações; localização em inglês e espanhol; otimizações adicionais para geração de chunks também estão em desenvolvimento. Não há multiplayer nesta versão.
 
 O mundo e as criaturas ainda usam formas voxel provisórias; a arte da Lumi está aplicada ao menu, não como personagem controlável em terceira pessoa.
 

@@ -11,6 +11,7 @@ public static class SaveStore
         public uint Seed { get; set; }
         public List<BlockEdit> Edits { get; set; } = [];
         public List<ItemStack> Inventory { get; set; } = [];
+        public List<DroppedItemData> DroppedItems { get; set; } = [];
     }
 
     public sealed class BlockEdit
@@ -25,6 +26,15 @@ public static class SaveStore
     {
         public int Block { get; set; }
         public int Count { get; set; }
+    }
+
+    public sealed class DroppedItemData
+    {
+        public int Item { get; set; }
+        public int Count { get; set; }
+        public float X { get; set; }
+        public float Y { get; set; }
+        public float Z { get; set; }
     }
 
     private static string SavePath(uint seed) => $"user://worlds/world_{seed}.json";
@@ -68,7 +78,23 @@ public static class SaveStore
         return result;
     }
 
-    public static void Save(uint seed, Dictionary<Vector3I, byte?> edits, IReadOnlyDictionary<byte, int> inventory)
+    public static List<DroppedItemData> LoadDroppedItems(uint seed)
+    {
+        using var file = FileAccess.Open(SavePath(seed), FileAccess.ModeFlags.Read);
+        if (file is null) return [];
+        try
+        {
+            var data = JsonSerializer.Deserialize<SaveData>(file.GetAsText());
+            return data?.DroppedItems ?? [];
+        }
+        catch (Exception exception)
+        {
+            GD.PushWarning($"Não foi possível ler os itens no chão do mundo {seed}: {exception.Message}");
+            return [];
+        }
+    }
+
+    public static void Save(uint seed, Dictionary<Vector3I, byte?> edits, IReadOnlyDictionary<byte, int> inventory, IEnumerable<DroppedItemData> droppedItems)
     {
         DirAccess.MakeDirRecursiveAbsolute(ProjectSettings.GlobalizePath("user://worlds"));
         var data = new SaveData { Seed = seed };
@@ -76,6 +102,7 @@ public static class SaveStore
             data.Edits.Add(new BlockEdit { X = pair.Key.X, Y = pair.Key.Y, Z = pair.Key.Z, Block = pair.Value ?? -1 });
         foreach (var stack in inventory)
             if (stack.Value > 0) data.Inventory.Add(new ItemStack { Block = stack.Key, Count = stack.Value });
+        data.DroppedItems.AddRange(droppedItems.Where(item => item.Item > 0 && item.Item <= byte.MaxValue && item.Count > 0));
         using var file = FileAccess.Open(SavePath(seed), FileAccess.ModeFlags.Write);
         if (file is not null) file.StoreString(JsonSerializer.Serialize(data));
     }
