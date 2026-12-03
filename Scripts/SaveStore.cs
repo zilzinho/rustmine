@@ -1,0 +1,71 @@
+using Godot;
+using System.Text.Json;
+using FileAccess = Godot.FileAccess;
+
+namespace LumiCraft;
+
+public static class SaveStore
+{
+    private sealed class SaveData
+    {
+        public uint Seed { get; set; }
+        public List<BlockEdit> Edits { get; set; } = [];
+    }
+
+    public sealed class BlockEdit
+    {
+        public int X { get; set; }
+        public int Y { get; set; }
+        public int Z { get; set; }
+        public int Block { get; set; }
+    }
+
+    private static string SavePath(uint seed) => $"user://worlds/world_{seed}.json";
+
+    public static Dictionary<Vector3I, byte?> Load(uint seed)
+    {
+        var result = new Dictionary<Vector3I, byte?>();
+        using var file = FileAccess.Open(SavePath(seed), FileAccess.ModeFlags.Read);
+        if (file is null) return result;
+        try
+        {
+            var data = JsonSerializer.Deserialize<SaveData>(file.GetAsText());
+            if (data is null) return result;
+            foreach (var edit in data.Edits)
+                result[new Vector3I(edit.X, edit.Y, edit.Z)] = edit.Block < 0 ? null : (byte)edit.Block;
+        }
+        catch (Exception exception)
+        {
+            GD.PushWarning($"Não foi possível ler o mundo {seed}: {exception.Message}");
+        }
+        return result;
+    }
+
+    public static void Save(uint seed, Dictionary<Vector3I, byte?> edits)
+    {
+        DirAccess.MakeDirRecursiveAbsolute(ProjectSettings.GlobalizePath("user://worlds"));
+        var data = new SaveData { Seed = seed };
+        foreach (var pair in edits)
+            data.Edits.Add(new BlockEdit { X = pair.Key.X, Y = pair.Key.Y, Z = pair.Key.Z, Block = pair.Value ?? -1 });
+        using var file = FileAccess.Open(SavePath(seed), FileAccess.ModeFlags.Write);
+        if (file is not null) file.StoreString(JsonSerializer.Serialize(data));
+    }
+
+    public static uint FindMostRecentSeed()
+    {
+        var dir = DirAccess.Open("user://worlds");
+        if (dir is null) return 0;
+        string latest = "";
+        ulong latestTime = 0;
+        dir.ListDirBegin();
+        string name;
+        while ((name = dir.GetNext()) != "")
+        {
+            if (dir.CurrentIsDir() || !name.StartsWith("world_") || !name.EndsWith(".json")) continue;
+            ulong time = FileAccess.GetModifiedTime($"user://worlds/{name}");
+            if (time > latestTime) { latestTime = time; latest = name; }
+        }
+        dir.ListDirEnd();
+        return uint.TryParse(latest.Replace("world_", "").Replace(".json", ""), out uint seed) ? seed : 0;
+    }
+}

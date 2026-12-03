@@ -1,0 +1,337 @@
+using Godot;
+
+namespace LumiCraft;
+
+public partial class VoxelWorld : Node3D
+{
+    public const int ChunkSize = 16;
+    public const int AtlasTileCount = 9;
+    public const byte Grass = 1, Dirt = 2, Stone = 3, Sand = 4, Snow = 5, Ore = 6, Log = 7, Leaves = 8;
+    private const int RenderRadius = 3;
+    public uint Seed { get; set; }
+    public bool LoadExisting { get; set; }
+    public event Action? ReturnToMenu;
+
+    private FastNoiseLite _surface = null!;
+    private FastNoiseLite _detail = null!;
+    private FastNoiseLite _climate = null!;
+    private FastNoiseLite _caves = null!;
+    private FastNoiseLite _forest = null!;
+    private readonly Dictionary<Vector3I, byte?> _edits = [];
+    private readonly Dictionary<Vector2I, VoxelChunk> _chunks = [];
+    private readonly HashSet<Vector2I> _queuedSet = [];
+    private readonly Queue<Vector2I> _queue = [];
+    private readonly HashSet<Vector2I> _dirty = [];
+    private Vector2I? _lastCenter;
+    private PlayerController _player = null!;
+    private Vector2I _spawnPoint;
+    private Label _hud = null!;
+    private Label _crosshair = null!;
+    private StandardMaterial3D _terrainMaterial = null!;
+    private bool _saved;
+    private Control _pauseOverlay = null!;
+
+    public StandardMaterial3D TerrainMaterial => _terrainMaterial;
+
+    public override void _Ready()
+    {
+        GetTree().Root.GetWindow().CloseRequested += Save;
+        ConfigureNoise();
+        if (LoadExisting) foreach (var edit in SaveStore.Load(Seed)) _edits[edit.Key] = edit.Value;
+        _terrainMaterial = CreateTerrainMaterial();
+        CreateEnvironment();
+        CreatePlayer();
+        CreateInterface();
+        SpawnCreatures();
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_player is null || !IsInstanceValid(_player)) return;
+        var center = new Vector2I(Mathf.FloorToInt(_player.GlobalPosition.X / ChunkSize), Mathf.FloorToInt(_player.GlobalPosition.Z / ChunkSize));
+        if (_lastCenter != center)
+        {
+            _lastCenter = center;
+            var wanted = new List<Vector2I>();
+            for (int x = -RenderRadius; x <= RenderRadius; x++)
+                for (int z = -RenderRadius; z <= RenderRadius; z++)
+                    if (x * x + z * z <= RenderRadius * RenderRadius)
+                    {
+                        var point = center + new Vector2I(x, z);
+                        if (!_chunks.ContainsKey(point) && _queuedSet.Add(point)) wanted.Add(point);
+                    }
+            wanted.Sort((a, b) => a.DistanceSquaredTo(center).CompareTo(b.DistanceSquaredTo(center)));
+            foreach (var point in wanted) _queue.Enqueue(point);
+        }
+
+        foreach (var stale in _chunks.Keys.Where(point => point.DistanceSquaredTo(center) > (RenderRadius + 1) * (RenderRadius + 1)).ToArray())
+        {
+            _chunks[stale].QueueFree();
+            _chunks.Remove(stale);
+        }
+
+        if (_dirty.Count > 0)
+        {
+            var coord = _dirty.First();
+            _dirty.Remove(coord);
+            if (_chunks.TryGetValue(coord, out var old)) old.Rebuild();
+            return;
+        }
+
+        while (_queue.Count > 0)
+        {
+            var coord = _queue.Dequeue();
+            _queuedSet.Remove(coord);
+            if (_chunks.ContainsKey(coord) || coord.DistanceSquaredTo(center) > (RenderRadius + 1) * (RenderRadius + 1)) continue;
+            var chunk = new VoxelChunk { Coordinate = coord, World = this };
+            AddChild(chunk);
+            chunk.Rebuild();
+            _chunks[coord] = chunk;
+            break;
+        }
+        UpdateHud();
+    }
+
+    public override void _Notification(int what)
+    {
+        if (what == NotificationWMCloseRequest || what == NotificationApplicationPaused) Save();
+    }
+
+    public override void _ExitTree()
+    {
+        if (GetTree().Root is Window rootWindow) rootWindow.CloseRequested -= Save;
+        Save();
+    }
+
+    public void ConfigureNoise()
+    {
+        _surface = Noise(Seed, 0.006f, FastNoiseLite.NoiseTypeEnum.Simplex);
+        _detail = Noise(Seed ^ 0x4c3192a7u, 0.035f, FastNoiseLite.NoiseTypeEnum.Perlin);
+        _climate = Noise(Seed ^ 0x21a710u, 0.0023f, FastNoiseLite.NoiseTypeEnum.Simplex);
+        _caves = Noise(Seed ^ 0x1b310001u, 0.065f, FastNoiseLite.NoiseTypeEnum.SimplexSmooth);
+        _forest = Noise(Seed ^ 0xa73f19d1u, 0.045f, FastNoiseLite.NoiseTypeEnum.Cellular);
+    }
+
+    private static FastNoiseLite Noise(uint seed, float frequency, FastNoiseLite.NoiseTypeEnum type) => new()
+    {
+        Seed = unchecked((int)seed), Frequency = frequency, NoiseType = type
+    };
+
+    public int TerrainHeight(int x, int z) => Mathf.Clamp(22 + Mathf.RoundToInt(_surface.GetNoise2D(x, z) * 13f + _detail.GetNoise2D(x, z) * 3.2f), 7, 42);
+
+    public byte? GetBlock(Vector3I position)
+    {
+        if (position.Y < 0 || position.Y > 52) return null;
+        if (_edits.TryGetValue(position, out var edit)) return edit;
+        int top = TerrainHeight(position.X, position.Z);
+        if (position.Y <= top)
+        {
+            if (position.Y > 3 && position.Y < top - 3 && _caves.GetNoise3D(position.X, position.Y, position.Z) > 0.43f) return null;
+            if (position.Y == top)
+            {
+                float climate = _climate.GetNoise2D(position.X, position.Z);
+                return climate < -0.28f ? Sand : climate > 0.38f ? Snow : Grass;
+            }
+            if (position.Y >= top - 3) return Dirt;
+            return position.Y < 13 && _detail.GetNoise3D(position.X + 19, position.Y, position.Z - 37) > 0.62f ? Ore : Stone;
+        }
+        return GetTreeBlock(position, top);
+    }
+
+    private byte? GetTreeBlock(Vector3I p, int ground)
+    {
+        if (_climate.GetNoise2D(p.X, p.Z) < -0.28f || _climate.GetNoise2D(p.X, p.Z) > 0.38f) return null;
+        int rootX = Mathf.FloorToInt(p.X / 8f) * 8;
+        int rootZ = Mathf.FloorToInt(p.Z / 8f) * 8;
+        for (int tx = rootX - 8; tx <= rootX + 8; tx += 8)
+            for (int tz = rootZ - 8; tz <= rootZ + 8; tz += 8)
+            {
+                if (_forest.GetNoise2D(tx, tz) < 0.18f || _climate.GetNoise2D(tx, tz) < -0.28f || _climate.GetNoise2D(tx, tz) > 0.38f) continue;
+                int h = TerrainHeight(tx, tz);
+                int trunk = 4 + (int)(Hash(tx, tz, Seed) % 3);
+                if (p.X == tx && p.Z == tz && p.Y > h && p.Y <= h + trunk) return Log;
+                int dy = p.Y - h - trunk;
+                if (dy < 0 || dy > 3) continue;
+                int radius = dy == 3 ? 1 : 2;
+                if (Math.Abs(p.X - tx) + Math.Abs(p.Z - tz) <= radius + 1 && !(p.X == tx && p.Z == tz && dy < 2)) return Leaves;
+            }
+        return null;
+    }
+
+    private static uint Hash(int x, int z, uint seed)
+    {
+        uint h = seed ^ unchecked((uint)x * 0x9E3779B9u) ^ unchecked((uint)z * 0x85EBCA6Bu);
+        h ^= h >> 16; h *= 0x7FEB352Du; h ^= h >> 15; h *= 0x846CA68Bu; h ^= h >> 16;
+        return h;
+    }
+
+    public void SetBlock(Vector3I position, byte? block)
+    {
+        if (position.Y < 0 || position.Y > 52) return;
+        _edits[position] = block;
+        int cx = Mathf.FloorToInt(position.X / (float)ChunkSize), cz = Mathf.FloorToInt(position.Z / (float)ChunkSize);
+        MarkDirty(new Vector2I(cx, cz));
+        int lx = position.X - cx * ChunkSize, lz = position.Z - cz * ChunkSize;
+        if (lx == 0) MarkDirty(new Vector2I(cx - 1, cz));
+        if (lx == ChunkSize - 1) MarkDirty(new Vector2I(cx + 1, cz));
+        if (lz == 0) MarkDirty(new Vector2I(cx, cz - 1));
+        if (lz == ChunkSize - 1) MarkDirty(new Vector2I(cx, cz + 1));
+        _saved = false;
+    }
+
+    private void MarkDirty(Vector2I coordinate)
+    {
+        if (_chunks.ContainsKey(coordinate)) _dirty.Add(coordinate);
+    }
+
+    private void Save()
+    {
+        if (_saved || Seed == 0) return;
+        SaveStore.Save(Seed, _edits);
+        _saved = true;
+    }
+
+    private void CreateEnvironment()
+    {
+        var environment = new Godot.Environment
+        {
+            BackgroundMode = Godot.Environment.BGMode.Sky,
+            AmbientLightSource = Godot.Environment.AmbientSource.Color,
+            AmbientLightColor = new Color("b8d1d8"),
+            AmbientLightEnergy = 0.7f,
+            TonemapMode = Godot.Environment.ToneMapper.Filmic
+        };
+        var sky = new Sky { SkyMaterial = new ProceduralSkyMaterial { SkyTopColor = new Color("3976a7"), SkyHorizonColor = new Color("c8d8cb"), GroundBottomColor = new Color("253342"), GroundHorizonColor = new Color("b9c9b5") } };
+        environment.Sky = sky;
+        AddChild(new WorldEnvironment { Environment = environment });
+        AddChild(new DirectionalLight3D { Rotation = new Vector3(Mathf.DegToRad(-48), Mathf.DegToRad(32), 0), LightEnergy = 1.3f, ShadowEnabled = true });
+    }
+
+    private StandardMaterial3D CreateTerrainMaterial()
+    {
+        const int tileSize = 16, tileCount = AtlasTileCount;
+        Color[] palette = [new("68a84b"), new("886143"), new("777f83"), new("dfc77f"), new("e5edf0"), new("9a7145"), new("4b8e50"), new("b48343"), new("886143")];
+        var image = Image.CreateEmpty(tileSize * tileCount, tileSize, false, Image.Format.Rgba8);
+        uint state = Seed == 0 ? 1 : Seed;
+        for (int tile = 0; tile < tileCount; tile++)
+            for (int y = 0; y < tileSize; y++)
+                for (int x = 0; x < tileSize; x++)
+                {
+                    state ^= state << 13; state ^= state >> 17; state ^= state << 5;
+                    float shade = ((int)(state % 43) - 21) / 255f;
+                    if (tile == 5 && (x + (state % 3)) % 5 == 0) shade -= 0.12f;
+                    if (tile == 6 && state % 7 == 0) shade -= 0.08f;
+                    if (tile == 7 && (x + y) % 6 == 0) shade += 0.12f;
+                    Color c = tile == 8 && y < 5 ? palette[0] : palette[tile];
+                    image.SetPixel(tile * tileSize + x, y, new Color(Mathf.Clamp(c.R + shade, 0, 1), Mathf.Clamp(c.G + shade, 0, 1), Mathf.Clamp(c.B + shade, 0, 1)));
+                }
+        var texture = ImageTexture.CreateFromImage(image);
+        return new StandardMaterial3D { AlbedoTexture = texture, TextureFilter = BaseMaterial3D.TextureFilterEnum.Nearest, CullMode = BaseMaterial3D.CullModeEnum.Disabled, Roughness = 1f };
+    }
+
+    private void CreatePlayer()
+    {
+        _spawnPoint = FindSpawn();
+        var coordinate = new Vector2I(Mathf.FloorToInt(_spawnPoint.X / (float)ChunkSize), Mathf.FloorToInt(_spawnPoint.Y / (float)ChunkSize));
+        var initialChunk = new VoxelChunk { Coordinate = coordinate, World = this };
+        AddChild(initialChunk);
+        initialChunk.Rebuild();
+        _chunks[coordinate] = initialChunk;
+        _player = new PlayerController { World = this, Position = new Vector3(_spawnPoint.X, TerrainHeight(_spawnPoint.X, _spawnPoint.Y) + 1.1f, _spawnPoint.Y) };
+        AddChild(_player);
+    }
+
+    private Vector2I FindSpawn()
+    {
+        Vector2I best = Vector2I.Zero;
+        int bestScore = int.MaxValue;
+        for (int x = -32; x <= 32; x += 2)
+            for (int z = -32; z <= 32; z += 2)
+            {
+                int center = TerrainHeight(x, z);
+                int east = TerrainHeight(x + 2, z), west = TerrainHeight(x - 2, z);
+                int north = TerrainHeight(x, z - 2), south = TerrainHeight(x, z + 2);
+                int slope = Math.Max(Math.Max(Math.Abs(center - east), Math.Abs(center - west)), Math.Max(Math.Abs(center - north), Math.Abs(center - south)));
+                float climate = _climate.GetNoise2D(x, z);
+                int biomePenalty = climate < -0.28f || climate > 0.38f ? 120 : 0;
+                int score = slope * 40 + biomePenalty + Math.Abs(center - 22);
+                if (score < bestScore) { bestScore = score; best = new Vector2I(x, z); }
+            }
+        return best;
+    }
+
+    private void CreateInterface()
+    {
+        var layer = new CanvasLayer();
+        AddChild(layer);
+        _crosshair = new Label { Text = "+", HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, MouseFilter = Control.MouseFilterEnum.Ignore };
+        _crosshair.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        _crosshair.AddThemeFontSizeOverride("font_size", 26);
+        _crosshair.AddThemeColorOverride("font_color", new Color(1, 1, 1, 0.88f));
+        layer.AddChild(_crosshair);
+
+        _hud = new Label { Position = new Vector2(18, 18), MouseFilter = Control.MouseFilterEnum.Ignore };
+        _hud.AddThemeFontSizeOverride("font_size", 15);
+        _hud.AddThemeColorOverride("font_color", new Color("f7f6e9"));
+        layer.AddChild(_hud);
+
+        var hotbar = new Label { Text = "[1 GRAMA]  [2 TERRA]  [3 PEDRA]  [4 AREIA]  [5 TRONCO]", HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, MouseFilter = Control.MouseFilterEnum.Ignore };
+        hotbar.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomWide);
+        hotbar.OffsetTop = -48;
+        hotbar.AddThemeFontSizeOverride("font_size", 16);
+        hotbar.AddThemeColorOverride("font_color", new Color("f3e9ca"));
+        layer.AddChild(hotbar);
+
+        var pause = new Button { Text = "PAUSAR", AnchorLeft = 1, AnchorRight = 1, OffsetLeft = -184, OffsetRight = -18, OffsetTop = 18, OffsetBottom = 58 };
+        pause.Pressed += TogglePause;
+        layer.AddChild(pause);
+
+        _pauseOverlay = new ColorRect { Color = new Color(0.025f, 0.045f, 0.055f, 0.92f), Visible = false, ProcessMode = Node.ProcessModeEnum.Always };
+        _pauseOverlay.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        layer.AddChild(_pauseOverlay);
+        var center = new CenterContainer();
+        center.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        _pauseOverlay.AddChild(center);
+        var buttons = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        buttons.AddThemeConstantOverride("separation", 12);
+        center.AddChild(buttons);
+        var title = new Label { Text = "JOGO PAUSADO", HorizontalAlignment = HorizontalAlignment.Center };
+        title.AddThemeFontSizeOverride("font_size", 32);
+        title.AddThemeColorOverride("font_color", new Color("b9f2a2"));
+        buttons.AddChild(title);
+        var resume = new Button { Text = "CONTINUAR", CustomMinimumSize = new Vector2(300, 44) };
+        resume.Pressed += TogglePause;
+        buttons.AddChild(resume);
+        var saveExit = new Button { Text = "SALVAR E VOLTAR AO MENU", CustomMinimumSize = new Vector2(300, 44) };
+        saveExit.Pressed += SaveAndExit;
+        buttons.AddChild(saveExit);
+    }
+
+    private void UpdateHud() => _hud.Text = $"LUMICRAFT  |  SEED {Seed}\nPosição: {Mathf.FloorToInt(_player.GlobalPosition.X)}, {Mathf.FloorToInt(_player.GlobalPosition.Y)}, {Mathf.FloorToInt(_player.GlobalPosition.Z)}\nBloco: {_player.SelectedBlockName}  •  chunks: {_chunks.Count}  •  criaturas: {GetTree().GetNodesInGroup("creatures").Count}\n{_player.AimStatus}  •  Mouse: {(Input.MouseMode == Input.MouseModeEnum.Captured ? "capturado" : "visível")}  •  {_player.ActionFeedback}";
+
+    public void TogglePause()
+    {
+        bool pause = !_pauseOverlay.Visible;
+        _pauseOverlay.Visible = pause;
+        GetTree().Paused = pause;
+        Input.MouseMode = pause ? Input.MouseModeEnum.Visible : Input.MouseModeEnum.Captured;
+    }
+
+    private void SpawnCreatures()
+    {
+        int minX = Mathf.FloorToInt(_spawnPoint.X / (float)ChunkSize) * ChunkSize;
+        int minZ = Mathf.FloorToInt(_spawnPoint.Y / (float)ChunkSize) * ChunkSize;
+        for (int i = 0; i < 6; i++)
+        {
+            int x = minX + 2 + (i * 7) % 11, z = minZ + 2 + (i * 9) % 11;
+            var sheep = new WanderingCreature { World = this, Position = new Vector3(x, TerrainHeight(x, z) + 1, z), WanderSeed = unchecked(Seed + (uint)(i + 1) * 7919) };
+            AddChild(sheep);
+        }
+    }
+
+    public void SaveAndExit()
+    {
+        Save();
+        ReturnToMenu?.Invoke();
+    }
+}

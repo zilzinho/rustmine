@@ -1,72 +1,58 @@
-# Cubária
+# LumiCraft
 
-Um protótipo original de jogo voxel feito em Rust com Bevy.
+LumiCraft é um sandbox voxel original em desenvolvimento. A nova versão usa Godot 4 .NET e C#. O protótipo Rust/Bevy foi preservado no mesmo repositório para consulta; o jogo novo inicia pelo `project.godot` na raiz.
 
-## O que já existe
+## Executar no Windows
 
-- mundo procedural de extensão horizontal praticamente ilimitada, dividido em chunks de 16×16;
-- carregamento gradual dos chunks próximos e descarte dos distantes;
-- uma malha por chunk, com faces internas removidas para reduzir objetos e triângulos;
-- relevo procedural, biomas de planície, areia e neve, cavernas e veios minerais;
-- florestas de árvores que variam conforme a seed;
-- atlas de texturas pixeladas gerado pela seed;
-- dez criaturas voxel que passeiam pelo terreno;
-- câmera em primeira pessoa;
-- menu inicial e pausa com `Esc`;
-- HUD com seed e controles;
-- quebrar blocos;
-- colocar blocos segurando `B` e clicando com o botão direito;
-- build otimizado para Windows.
+1. Instale a versão **.NET** do [Godot 4.7.2](https://godotengine.org/download/windows/) e o [.NET SDK 8 ou mais recente](https://dotnet.microsoft.com/download/dotnet/8.0).
+2. Abra `project.godot` no Godot .NET, espere a compilação inicial dos scripts e pressione **F6/F5** ou o botão Executar.
 
-## Executar em desenvolvimento
+Pela linha de comando, com o executável da edição .NET no `PATH`:
 
 ```powershell
-cargo run
+dotnet build LumiCraft.csproj
+godot --path .
 ```
 
-## Gerar o executável
-
-```powershell
-cargo build --release
-```
-
-O executável Cubária será criado em:
-
-```text
-target/release/cubaria.exe
-```
+O executável Godot precisa ser a edição .NET, não a edição padrão. O diretório `target` contém saídas locais do antigo Cargo e fica oculto do importador do Godot.
 
 ## Controles
 
-- `Enter`: iniciar o mundo;
-- `WASD`: mover;
-- mouse: olhar;
-- `Space`: subir;
-- `Shift`: descer;
-- `Ctrl`: mover mais rápido;
-- clique esquerdo: quebrar bloco;
-- `B` + clique direito: colocar bloco;
-- `Esc`: pausar.
+- **WASD**: andar
+- **Espaço**: pular
+- **Shift**: correr
+- **Mouse**: olhar
+- **Clique esquerdo** ou **F**: quebrar bloco
+- **Clique direito** ou **R**: colocar o bloco selecionado
+- **1–5**: escolher grama, terra, pedra, areia ou tronco
+- **Esc**: pausar/continuar e liberar/recapturar o mouse
 
-## Próximos módulos planejados
+## O que funciona nesta versão
 
-1. Inventário e hotbar com tipos e quantidades de blocos.
-2. Colisão, gravidade, pulo e mineração com tempo/ferramentas.
-3. Salvamento de alterações por chunk e opção de reutilizar uma seed.
-4. Mais biomas, água, iluminação e criaturas com comportamentos diferentes.
-5. Servidor autoritativo para multiplayer depois que o formato do mundo estabilizar.
+- Menu com criação de mundo por seed aleatória ou texto informado e opção de continuar o último mundo salvo.
+- Terreno procedural com chunks, colinas, áreas de grama, areia e neve, cavernas, minério, árvores e criaturas errantes.
+- Carregamento e descarregamento gradual de chunks ao explorar.
+- Personagem em primeira pessoa com gravidade, colisão, pulo e corrida.
+- Mineração e colocação de blocos com seleção direta na grade voxel.
+- Salvamento local das alterações de blocos ao voltar ao menu ou fechar o jogo.
+- HUD com seed, posição, bloco selecionado, chunks e criaturas próximos.
 
-O código fica em Rust. Um shader WGSL pode ser adicionado mais tarde se surgir
-uma necessidade gráfica específica; nesta etapa, outra linguagem não reduziria
-o custo de renderização.
+## Ainda em desenvolvimento
 
-## Desempenho
+Inventário com itens coletados, receitas, ferramentas e progressão; mais criaturas e animações; ciclo dia/noite; efeitos sonoros; configurações; localização em inglês e espanhol; otimizações adicionais para geração de chunks. Não há multiplayer nesta versão.
 
-O mundo gera no máximo um chunk novo por atualização, usa uma única malha por
-chunk e mantém apenas a vizinhança próxima carregada. Isso limita picos de
-geração e o número de entidades renderizadas. O raio de renderização está
-definido em `RENDER_RADIUS` em `src/main.rs`.
+## Tecnologia e preservação
 
-Este é um projeto independente inspirado no gênero voxel. Ele não contém código,
-texturas, sons, marcas ou outros assets proprietários do Minecraft.
+- Jogo atual: Godot 4 .NET, C# 12 e .NET 8.
+- Protótipo anterior: Rust, Bevy e Noise, mantido nos arquivos `Cargo.toml`, `Cargo.lock` e `src/main.rs`.
+- Os mundos são guardados no diretório de dados de usuário do Godot (`user://worlds`).
+- LumiCraft é um projeto independente. Não inclui código, texturas, sons, modelos ou outros assets proprietários de Minecraft e não é compatível com Minecraft, servidores Minecraft ou Realms.
 
+## Próximos passos
+
+1. Validar e melhorar a experiência inicial no Windows.
+2. Implementar coleta de blocos e inventário/hotbar com quantidades reais.
+3. Fortalecer o salvamento de mundo, configurações e testes de regressão.
+4. Melhorar modelos, animações e arte original do projeto.
+5. Medir a geração de chunks e otimizar os pontos que afetem computadores modestos.
+6. Só depois avaliar multiplayer próprio.

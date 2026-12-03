@@ -1,5 +1,14 @@
-/target/
+/.godot/
+/bin/
+/obj/
+/.vs/
 /.idea/
-*.swp
+*.user
+*.suo
 *.pdb
+/target/
+!/target/
+/target/*
+!/target/.gdignore
+*.swp
 
