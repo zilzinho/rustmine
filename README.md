@@ -26,7 +26,7 @@ O executável Godot precisa ser a edição .NET, não a edição padrão. O dire
 - **Mouse**: olhar
 - **Clique esquerdo** ou **F**: quebrar bloco
 - **Clique direito** ou **R**: colocar o bloco selecionado
-- **1–5**: escolher grama, terra, pedra, areia ou tronco
+- **1–8**: escolher grama, terra, pedra, areia, neve, minério, tronco ou folhas
 - **Esc**: pausar/continuar e liberar/recapturar o mouse
 
 ## O que funciona nesta versão
@@ -36,12 +36,13 @@ O executável Godot precisa ser a edição .NET, não a edição padrão. O dire
 - Carregamento e descarregamento gradual de chunks ao explorar.
 - Personagem em primeira pessoa com gravidade, colisão, pulo e corrida.
 - Mineração e colocação de blocos com seleção direta na grade voxel.
-- Salvamento local das alterações de blocos ao voltar ao menu ou fechar o jogo.
+- Inventário inicial com oito pilhas de blocos: minerar coleta até 64 por tipo, e colocar consome uma unidade.
+- Salvamento local das alterações de blocos e das quantidades do inventário ao voltar ao menu ou fechar o jogo.
 - HUD com seed, posição, bloco selecionado, chunks e criaturas próximos.
 
 ## Ainda em desenvolvimento
 
-Inventário com itens coletados, receitas, ferramentas e progressão; mais criaturas e animações; ciclo dia/noite; efeitos sonoros; configurações; localização em inglês e espanhol; otimizações adicionais para geração de chunks. Não há multiplayer nesta versão.
+O inventário ainda não tem interface de grade, divisão de pilhas, coleta de itens caídos ou equipamentos. Receitas, ferramentas e progressão; mais criaturas e animações; ciclo dia/noite; efeitos sonoros; configurações; localização em inglês e espanhol; otimizações adicionais para geração de chunks também estão em desenvolvimento. Não há multiplayer nesta versão.
 
 ## Tecnologia e preservação
 
@@ -53,8 +54,9 @@ Inventário com itens coletados, receitas, ferramentas e progressão; mais criat
 ## Próximos passos
 
 1. Validar e melhorar a experiência inicial no Windows.
-2. Implementar coleta de blocos e inventário/hotbar com quantidades reais.
-3. Fortalecer o salvamento de mundo, configurações e testes de regressão.
-4. Melhorar modelos, animações e arte original do projeto.
-5. Medir a geração de chunks e otimizar os pontos que afetem computadores modestos.
-6. Só depois avaliar multiplayer próprio.
+2. Criar interface de inventário, itens caídos e coleta por proximidade.
+3. Implementar ferramentas, receitas e uma progressão básica de sobrevivência.
+4. Fortalecer salvamento de mundos, configurações e testes de regressão.
+5. Melhorar modelos, animações e direção visual original do projeto.
+6. Medir a geração de chunks e otimizar os pontos que afetem computadores modestos.
+7. Só depois avaliar multiplayer próprio.

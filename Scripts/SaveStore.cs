@@ -10,6 +10,7 @@ public static class SaveStore
     {
         public uint Seed { get; set; }
         public List<BlockEdit> Edits { get; set; } = [];
+        public List<ItemStack> Inventory { get; set; } = [];
     }
 
     public sealed class BlockEdit
@@ -18,6 +19,12 @@ public static class SaveStore
         public int Y { get; set; }
         public int Z { get; set; }
         public int Block { get; set; }
+    }
+
+    public sealed class ItemStack
+    {
+        public int Block { get; set; }
+        public int Count { get; set; }
     }
 
     private static string SavePath(uint seed) => $"user://worlds/world_{seed}.json";
@@ -41,12 +48,34 @@ public static class SaveStore
         return result;
     }
 
-    public static void Save(uint seed, Dictionary<Vector3I, byte?> edits)
+    public static Dictionary<byte, int> LoadInventory(uint seed)
+    {
+        var result = new Dictionary<byte, int>();
+        using var file = FileAccess.Open(SavePath(seed), FileAccess.ModeFlags.Read);
+        if (file is null) return result;
+        try
+        {
+            var data = JsonSerializer.Deserialize<SaveData>(file.GetAsText());
+            if (data is null) return result;
+            foreach (var stack in data.Inventory)
+                if (stack.Block is > 0 and <= byte.MaxValue && stack.Count > 0)
+                    result[(byte)stack.Block] = Math.Min(64, stack.Count);
+        }
+        catch (Exception exception)
+        {
+            GD.PushWarning($"Não foi possível ler o inventário do mundo {seed}: {exception.Message}");
+        }
+        return result;
+    }
+
+    public static void Save(uint seed, Dictionary<Vector3I, byte?> edits, IReadOnlyDictionary<byte, int> inventory)
     {
         DirAccess.MakeDirRecursiveAbsolute(ProjectSettings.GlobalizePath("user://worlds"));
         var data = new SaveData { Seed = seed };
         foreach (var pair in edits)
             data.Edits.Add(new BlockEdit { X = pair.Key.X, Y = pair.Key.Y, Z = pair.Key.Z, Block = pair.Value ?? -1 });
+        foreach (var stack in inventory)
+            if (stack.Value > 0) data.Inventory.Add(new ItemStack { Block = stack.Key, Count = stack.Value });
         using var file = FileAccess.Open(SavePath(seed), FileAccess.ModeFlags.Write);
         if (file is not null) file.StoreString(JsonSerializer.Serialize(data));
     }

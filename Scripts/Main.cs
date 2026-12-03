@@ -65,7 +65,7 @@ public partial class Main : Control
         _status.AddThemeColorOverride("font_color", new Color("f3d79b"));
         _menu.AddChild(_status);
 
-        var controls = new Label { Text = "WASD mover   •   Espaço pular   •   Mouse olhar\nClique esquerdo ou F minerar   •   Clique direito ou R colocar   •   1–5 blocos   •   Esc pausa", HorizontalAlignment = HorizontalAlignment.Center };
+        var controls = new Label { Text = "WASD mover   •   Espaço pular   •   Mouse olhar\nClique esquerdo ou F minerar   •   Clique direito ou R colocar   •   1–8 blocos   •   Esc pausa", HorizontalAlignment = HorizontalAlignment.Center };
         controls.AddThemeFontSizeOverride("font_size", 13);
         controls.AddThemeColorOverride("font_color", new Color("c0cbd0"));
         _menu.AddChild(controls);

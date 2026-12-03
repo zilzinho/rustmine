@@ -26,6 +26,7 @@ public partial class VoxelWorld : Node3D
     private PlayerController _player = null!;
     private Vector2I _spawnPoint;
     private Label _hud = null!;
+    private Label _hotbar = null!;
     private Label _crosshair = null!;
     private StandardMaterial3D _terrainMaterial = null!;
     private bool _saved;
@@ -187,7 +188,7 @@ public partial class VoxelWorld : Node3D
     private void Save()
     {
         if (_saved || Seed == 0) return;
-        SaveStore.Save(Seed, _edits);
+        SaveStore.Save(Seed, _edits, _player.Inventory);
         _saved = true;
     }
 
@@ -239,6 +240,7 @@ public partial class VoxelWorld : Node3D
         _chunks[coordinate] = initialChunk;
         _player = new PlayerController { World = this, Position = new Vector3(_spawnPoint.X, TerrainHeight(_spawnPoint.X, _spawnPoint.Y) + 1.1f, _spawnPoint.Y) };
         AddChild(_player);
+        if (LoadExisting) _player.LoadInventory(SaveStore.LoadInventory(Seed));
     }
 
     private Vector2I FindSpawn()
@@ -275,12 +277,12 @@ public partial class VoxelWorld : Node3D
         _hud.AddThemeColorOverride("font_color", new Color("f7f6e9"));
         layer.AddChild(_hud);
 
-        var hotbar = new Label { Text = "[1 GRAMA]  [2 TERRA]  [3 PEDRA]  [4 AREIA]  [5 TRONCO]", HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, MouseFilter = Control.MouseFilterEnum.Ignore };
-        hotbar.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomWide);
-        hotbar.OffsetTop = -48;
-        hotbar.AddThemeFontSizeOverride("font_size", 16);
-        hotbar.AddThemeColorOverride("font_color", new Color("f3e9ca"));
-        layer.AddChild(hotbar);
+        _hotbar = new Label { Text = _player.HotbarText, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, MouseFilter = Control.MouseFilterEnum.Ignore };
+        _hotbar.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomWide);
+        _hotbar.OffsetTop = -48;
+        _hotbar.AddThemeFontSizeOverride("font_size", 16);
+        _hotbar.AddThemeColorOverride("font_color", new Color("f3e9ca"));
+        layer.AddChild(_hotbar);
 
         var pause = new Button { Text = "PAUSAR", AnchorLeft = 1, AnchorRight = 1, OffsetLeft = -184, OffsetRight = -18, OffsetTop = 18, OffsetBottom = 58 };
         pause.Pressed += TogglePause;
@@ -307,7 +309,11 @@ public partial class VoxelWorld : Node3D
         buttons.AddChild(saveExit);
     }
 
-    private void UpdateHud() => _hud.Text = $"LUMICRAFT  |  SEED {Seed}\nPosição: {Mathf.FloorToInt(_player.GlobalPosition.X)}, {Mathf.FloorToInt(_player.GlobalPosition.Y)}, {Mathf.FloorToInt(_player.GlobalPosition.Z)}\nBloco: {_player.SelectedBlockName}  •  chunks: {_chunks.Count}  •  criaturas: {GetTree().GetNodesInGroup("creatures").Count}\n{_player.AimStatus}  •  Mouse: {(Input.MouseMode == Input.MouseModeEnum.Captured ? "capturado" : "visível")}  •  {_player.ActionFeedback}";
+    private void UpdateHud()
+    {
+        _hud.Text = $"LUMICRAFT  |  SEED {Seed}\nPosição: {Mathf.FloorToInt(_player.GlobalPosition.X)}, {Mathf.FloorToInt(_player.GlobalPosition.Y)}, {Mathf.FloorToInt(_player.GlobalPosition.Z)}\nBloco: {_player.SelectedBlockName} x{_player.SelectedCount}  •  chunks: {_chunks.Count}  •  criaturas: {GetTree().GetNodesInGroup("creatures").Count}\n{_player.AimStatus}  •  Mouse: {(Input.MouseMode == Input.MouseModeEnum.Captured ? "capturado" : "visível")}  •  {_player.ActionFeedback}";
+        _hotbar.Text = _player.HotbarText;
+    }
 
     public void TogglePause()
     {

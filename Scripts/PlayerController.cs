@@ -8,7 +8,9 @@ public partial class PlayerController : CharacterBody3D
     private Camera3D _camera = null!;
     private RayCast3D _ray = null!;
     private float _pitch = -0.48f;
-    private byte _selected = VoxelWorld.Grass;
+    private static readonly byte[] HotbarBlocks = [VoxelWorld.Grass, VoxelWorld.Dirt, VoxelWorld.Stone, VoxelWorld.Sand, VoxelWorld.Snow, VoxelWorld.Ore, VoxelWorld.Log, VoxelWorld.Leaves];
+    private readonly Dictionary<byte, int> _inventory = [];
+    private int _selectedSlot;
     private bool _groundedLastFrame;
     public string ActionFeedback { get; private set; } = "Mira livre";
 
@@ -52,15 +54,13 @@ public partial class PlayerController : CharacterBody3D
         {
             if (Input.MouseMode == Input.MouseModeEnum.Captured && key.Keycode == Key.F) Mine();
             if (Input.MouseMode == Input.MouseModeEnum.Captured && key.Keycode == Key.R) Place();
-            _selected = key.Keycode switch
+            int slot = key.Keycode switch
             {
-                Key.Key1 => VoxelWorld.Grass,
-                Key.Key2 => VoxelWorld.Dirt,
-                Key.Key3 => VoxelWorld.Stone,
-                Key.Key4 => VoxelWorld.Sand,
-                Key.Key5 => VoxelWorld.Log,
-                _ => _selected
+                Key.Key1 => 0, Key.Key2 => 1, Key.Key3 => 2, Key.Key4 => 3,
+                Key.Key5 => 4, Key.Key6 => 5, Key.Key7 => 6, Key.Key8 => 7,
+                _ => -1
             };
+            if (slot >= 0) _selectedSlot = slot;
         }
     }
 
@@ -90,10 +90,31 @@ public partial class PlayerController : CharacterBody3D
         if (GlobalPosition.Y < -20) GlobalPosition = new Vector3(GlobalPosition.X, World.TerrainHeight(Mathf.RoundToInt(GlobalPosition.X), Mathf.RoundToInt(GlobalPosition.Z)) + 5, GlobalPosition.Z);
     }
 
-    public string SelectedBlockName => _selected switch
+    private byte SelectedBlock => HotbarBlocks[_selectedSlot];
+    public IReadOnlyDictionary<byte, int> Inventory => _inventory;
+    public int SelectedCount => _inventory.GetValueOrDefault(SelectedBlock);
+    public string SelectedBlockName => SelectedBlock switch
     {
         VoxelWorld.Grass => "Grama", VoxelWorld.Dirt => "Terra", VoxelWorld.Stone => "Pedra",
-        VoxelWorld.Sand => "Areia", VoxelWorld.Log => "Tronco", _ => "Bloco"
+        VoxelWorld.Sand => "Areia", VoxelWorld.Snow => "Neve", VoxelWorld.Ore => "Minério",
+        VoxelWorld.Log => "Tronco", VoxelWorld.Leaves => "Folhas", _ => "Bloco"
+    };
+
+    public string HotbarText => string.Join("  ", HotbarBlocks.Select((block, index) =>
+        $"[{index + 1} {ShortName(block)}:{_inventory.GetValueOrDefault(block)}]"));
+
+    public void LoadInventory(IReadOnlyDictionary<byte, int> inventory)
+    {
+        _inventory.Clear();
+        foreach (var pair in inventory)
+            if (pair.Value > 0) _inventory[pair.Key] = Math.Min(64, pair.Value);
+    }
+
+    private static string ShortName(byte block) => block switch
+    {
+        VoxelWorld.Grass => "GRA", VoxelWorld.Dirt => "TER", VoxelWorld.Stone => "PED",
+        VoxelWorld.Sand => "ARE", VoxelWorld.Snow => "NEV", VoxelWorld.Ore => "MIN",
+        VoxelWorld.Log => "TRN", VoxelWorld.Leaves => "FOL", _ => "???"
     };
 
     public string AimStatus => _ray.IsColliding() ? $"Mira: {_ray.GetCollider()?.GetType().Name}" : "Mira livre";
@@ -101,8 +122,12 @@ public partial class PlayerController : CharacterBody3D
     private void Mine()
     {
         if (!TryGetHitBlock(out var position, out _)) { ActionFeedback = "Nenhum bloco na mira"; return; }
+        byte block = World.GetBlock(position)!.Value;
+        int count = _inventory.GetValueOrDefault(block);
+        if (count >= 64) { ActionFeedback = "Pilha cheia; bloco não coletado"; return; }
         World.SetBlock(position, null);
-        ActionFeedback = $"Bloco removido em {position.X}, {position.Y}, {position.Z}";
+        _inventory[block] = count + 1;
+        ActionFeedback = $"Coletou {ShortName(block)} ({count + 1}/64)";
     }
 
     private void Place()
@@ -110,11 +135,14 @@ public partial class PlayerController : CharacterBody3D
         if (!TryGetHitBlock(out var hitCell, out var normal)) { ActionFeedback = "Nenhum bloco na mira"; return; }
         var direction = new Vector3I(Mathf.RoundToInt(normal.X), Mathf.RoundToInt(normal.Y), Mathf.RoundToInt(normal.Z));
         var position = hitCell + direction;
+        int count = SelectedCount;
+        if (count <= 0) { ActionFeedback = $"Sem {SelectedBlockName} no inventário"; return; }
         Vector3 center = new(position.X + 0.5f, position.Y + 0.5f, position.Z + 0.5f);
         if (center.DistanceTo(GlobalPosition + Vector3.Up * 0.6f) < 1.05f) { ActionFeedback = "Muito perto do personagem"; return; }
         if (World.GetBlock(position).HasValue) { ActionFeedback = "Esse espaço já está ocupado"; return; }
-        World.SetBlock(position, _selected);
-        ActionFeedback = $"Bloco colocado em {position.X}, {position.Y}, {position.Z}";
+        World.SetBlock(position, SelectedBlock);
+        _inventory[SelectedBlock] = count - 1;
+        ActionFeedback = $"Colocou {ShortName(SelectedBlock)} ({count - 1} restantes)";
     }
 
     private bool TryGetHitBlock(out Vector3I block, out Vector3 normal)
