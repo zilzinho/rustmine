@@ -142,19 +142,24 @@ public partial class VoxelWorld : Node3D
     private byte? GetTreeBlock(Vector3I p, int ground)
     {
         if (_climate.GetNoise2D(p.X, p.Z) < -0.28f || _climate.GetNoise2D(p.X, p.Z) > 0.38f) return null;
-        int rootX = Mathf.FloorToInt(p.X / 8f) * 8;
-        int rootZ = Mathf.FloorToInt(p.Z / 8f) * 8;
-        for (int tx = rootX - 8; tx <= rootX + 8; tx += 8)
-            for (int tz = rootZ - 8; tz <= rootZ + 8; tz += 8)
+        const int spacing = 14;
+        int cellX = Mathf.FloorToInt(p.X / (float)spacing);
+        int cellZ = Mathf.FloorToInt(p.Z / (float)spacing);
+        for (int cx = cellX - 1; cx <= cellX + 1; cx++)
+            for (int cz = cellZ - 1; cz <= cellZ + 1; cz++)
             {
-                if (_forest.GetNoise2D(tx, tz) < 0.18f || _climate.GetNoise2D(tx, tz) < -0.28f || _climate.GetNoise2D(tx, tz) > 0.38f) continue;
+                int baseX = cx * spacing, baseZ = cz * spacing;
+                if (_forest.GetNoise2D(baseX + spacing / 2, baseZ + spacing / 2) < 0.2f) continue;
+                int tx = baseX + (int)(Hash(cx, cz, Seed) % 9) - 4;
+                int tz = baseZ + (int)(Hash(cx + 37, cz - 11, Seed) % 9) - 4;
+                if (_climate.GetNoise2D(tx, tz) < -0.28f || _climate.GetNoise2D(tx, tz) > 0.38f) continue;
                 int h = TerrainHeight(tx, tz);
                 int trunk = 4 + (int)(Hash(tx, tz, Seed) % 3);
                 if (p.X == tx && p.Z == tz && p.Y > h && p.Y <= h + trunk) return Log;
                 int dy = p.Y - h - trunk;
                 if (dy < 0 || dy > 3) continue;
                 int radius = dy == 3 ? 1 : 2;
-                if (Math.Abs(p.X - tx) + Math.Abs(p.Z - tz) <= radius + 1 && !(p.X == tx && p.Z == tz && dy < 2)) return Leaves;
+                if (Math.Abs(p.X - tx) + Math.Abs(p.Z - tz) <= radius && !(p.X == tx && p.Z == tz && dy < 2)) return Leaves;
             }
         return null;
     }
@@ -250,16 +255,40 @@ public partial class VoxelWorld : Node3D
         for (int x = -32; x <= 32; x += 2)
             for (int z = -32; z <= 32; z += 2)
             {
+                if (!IsSpawnClear(x, z)) continue;
                 int center = TerrainHeight(x, z);
                 int east = TerrainHeight(x + 2, z), west = TerrainHeight(x - 2, z);
                 int north = TerrainHeight(x, z - 2), south = TerrainHeight(x, z + 2);
                 int slope = Math.Max(Math.Max(Math.Abs(center - east), Math.Abs(center - west)), Math.Max(Math.Abs(center - north), Math.Abs(center - south)));
+                int localMin = center, localMax = center;
+                for (int dx = -4; dx <= 4; dx += 2)
+                    for (int dz = -4; dz <= 4; dz += 2)
+                    {
+                        int height = TerrainHeight(x + dx, z + dz);
+                        localMin = Math.Min(localMin, height);
+                        localMax = Math.Max(localMax, height);
+                    }
+                int roughness = localMax - localMin;
+                if (roughness > 4) continue;
                 float climate = _climate.GetNoise2D(x, z);
                 int biomePenalty = climate < -0.28f || climate > 0.38f ? 120 : 0;
-                int score = slope * 40 + biomePenalty + Math.Abs(center - 22);
+                int score = roughness * 45 + slope * 40 + biomePenalty + Math.Abs(center - 22);
                 if (score < bestScore) { bestScore = score; best = new Vector2I(x, z); }
             }
         return best;
+    }
+
+    private bool IsSpawnClear(int x, int z)
+    {
+        int ground = TerrainHeight(x, z);
+        for (int dx = -1; dx <= 1; dx++)
+            for (int dz = -1; dz <= 1; dz++)
+                for (int y = ground + 1; y <= ground + 2; y++)
+                {
+                    byte? block = GetBlock(new Vector3I(x + dx, y, z + dz));
+                    if (block == Log || block == Leaves) return false;
+                }
+        return true;
     }
 
     private void CreateInterface()
@@ -327,10 +356,15 @@ public partial class VoxelWorld : Node3D
     {
         int minX = Mathf.FloorToInt(_spawnPoint.X / (float)ChunkSize) * ChunkSize;
         int minZ = Mathf.FloorToInt(_spawnPoint.Y / (float)ChunkSize) * ChunkSize;
-        for (int i = 0; i < 6; i++)
+        var occupied = new List<Vector2I>();
+        for (int x = minX + 1; x <= minX + 14 && occupied.Count < 6; x += 3)
+            for (int z = minZ + 1; z <= minZ + 14 && occupied.Count < 6; z += 3)
         {
-            int x = minX + 2 + (i * 7) % 11, z = minZ + 2 + (i * 9) % 11;
-            var sheep = new WanderingCreature { World = this, Position = new Vector3(x, TerrainHeight(x, z) + 1, z), WanderSeed = unchecked(Seed + (uint)(i + 1) * 7919) };
+            var point = new Vector2I(x, z);
+            if (!IsSpawnClear(x, z) || point.DistanceSquaredTo(_spawnPoint) < 16 || occupied.Any(other => point.DistanceSquaredTo(other) < 25)) continue;
+            occupied.Add(point);
+            int index = occupied.Count;
+            var sheep = new WanderingCreature { World = this, Position = new Vector3(x, TerrainHeight(x, z) + 1, z), WanderSeed = unchecked(Seed + (uint)index * 7919) };
             AddChild(sheep);
         }
     }

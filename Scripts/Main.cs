@@ -6,6 +6,7 @@ public partial class Main : Control
 {
     private VBoxContainer _menu = null!;
     private Control _menuLayer = null!;
+    private TextureRect _menuBackdrop = null!;
     private ColorRect _background = null!;
     private ColorRect _skyTint = null!;
     private LineEdit _seedInput = null!;
@@ -31,20 +32,44 @@ public partial class Main : Control
 
     private void BuildMenu()
     {
-        _background = new ColorRect { Color = new Color("101b28"), MouseFilter = MouseFilterEnum.Ignore };
+        Image menuImage = Image.LoadFromFile(ProjectSettings.GlobalizePath("res://assets/menu/lumi-valley.png"));
+        _menuBackdrop = new TextureRect
+        {
+            Texture = ImageTexture.CreateFromImage(menuImage),
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered,
+            MouseFilter = MouseFilterEnum.Ignore
+        };
+        _menuBackdrop.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        AddChild(_menuBackdrop);
+
+        _background = new ColorRect { Color = new Color(0.025f, 0.045f, 0.065f, 0.18f), MouseFilter = MouseFilterEnum.Ignore };
         _background.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(_background);
 
-        _skyTint = new ColorRect { Color = new Color(0.18f, 0.35f, 0.4f, 0.22f), MouseFilter = MouseFilterEnum.Ignore };
+        _skyTint = new ColorRect { Color = new Color(0.08f, 0.18f, 0.18f, 0.14f), MouseFilter = MouseFilterEnum.Ignore };
         _skyTint.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(_skyTint);
 
         _menuLayer = new CenterContainer();
         _menuLayer.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        _menuLayer.AnchorLeft = 0.40f;
+        _menuLayer.AnchorRight = 0.96f;
         AddChild(_menuLayer);
-        _menu = new VBoxContainer { CustomMinimumSize = new Vector2(480, 0), Alignment = BoxContainer.AlignmentMode.Center };
+        var panel = new PanelContainer { CustomMinimumSize = new Vector2(520, 0) };
+        var panelStyle = new StyleBoxFlat
+        {
+            BgColor = new Color(0.025f, 0.055f, 0.075f, 0.74f),
+            CornerRadiusTopLeft = 20, CornerRadiusTopRight = 20,
+            CornerRadiusBottomLeft = 20, CornerRadiusBottomRight = 20,
+            ContentMarginLeft = 26, ContentMarginRight = 26,
+            ContentMarginTop = 22, ContentMarginBottom = 22
+        };
+        panel.AddThemeStyleboxOverride("panel", panelStyle);
+        _menuLayer.AddChild(panel);
+        _menu = new VBoxContainer { CustomMinimumSize = new Vector2(468, 0), Alignment = BoxContainer.AlignmentMode.Center };
         _menu.AddThemeConstantOverride("separation", 14);
-        _menuLayer.AddChild(_menu);
+        panel.AddChild(_menu);
 
         var mark = new Label { Text = "✦  LUMICRAFT  ✦", HorizontalAlignment = HorizontalAlignment.Center };
         mark.AddThemeFontSizeOverride("font_size", 44);
@@ -65,8 +90,14 @@ public partial class Main : Control
         _status.AddThemeColorOverride("font_color", new Color("f3d79b"));
         _menu.AddChild(_status);
 
-        var controls = new Label { Text = "WASD mover   •   Espaço pular   •   Mouse olhar\nClique esquerdo ou F minerar   •   Clique direito ou R colocar   •   1–8 blocos   •   Esc pausa", HorizontalAlignment = HorizontalAlignment.Center };
-        controls.AddThemeFontSizeOverride("font_size", 13);
+        var controls = new Label
+        {
+            Text = "WASD mover • Espaço pular • Mouse olhar\nF/clique esquerdo minerar • R/clique direito colocar\n1–8 selecionar bloco • Esc pausar",
+            HorizontalAlignment = HorizontalAlignment.Center,
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            CustomMinimumSize = new Vector2(440, 0)
+        };
+        controls.AddThemeFontSizeOverride("font_size", 12);
         controls.AddThemeColorOverride("font_color", new Color("c0cbd0"));
         _menu.AddChild(controls);
     }
@@ -125,6 +156,7 @@ public partial class Main : Control
         _menuLayer.Visible = false;
         _background.Visible = false;
         _skyTint.Visible = false;
+        _menuBackdrop.Visible = false;
         _world = new VoxelWorld { Seed = seed, LoadExisting = loadExisting };
         AddChild(_world);
         _world.ReturnToMenu += ReturnToMenu;
@@ -139,6 +171,7 @@ public partial class Main : Control
         _menuLayer.Visible = true;
         _background.Visible = true;
         _skyTint.Visible = true;
+        _menuBackdrop.Visible = true;
         Input.MouseMode = Input.MouseModeEnum.Visible;
     }
 

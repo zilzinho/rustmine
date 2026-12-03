@@ -32,7 +32,9 @@ O executável Godot precisa ser a edição .NET, não a edição padrão. O dire
 ## O que funciona nesta versão
 
 - Menu com criação de mundo por seed aleatória ou texto informado e opção de continuar o último mundo salvo.
-- Terreno procedural com chunks, colinas, áreas de grama, areia e neve, cavernas, minério, árvores e criaturas errantes.
+- Menu principal com arte original da Lumi e painel legível sobre o cenário.
+- Terreno procedural com chunks, colinas, áreas de grama, areia e neve, cavernas, minério e árvores com distribuição menos regular.
+- Criaturas voxel simples que caminham, mudam de direção e animam as pernas.
 - Carregamento e descarregamento gradual de chunks ao explorar.
 - Personagem em primeira pessoa com gravidade, colisão, pulo e corrida.
 - Mineração e colocação de blocos com seleção direta na grade voxel.
@@ -43,6 +45,8 @@ O executável Godot precisa ser a edição .NET, não a edição padrão. O dire
 ## Ainda em desenvolvimento
 
 O inventário ainda não tem interface de grade, divisão de pilhas, coleta de itens caídos ou equipamentos. Receitas, ferramentas e progressão; mais criaturas e animações; ciclo dia/noite; efeitos sonoros; configurações; localização em inglês e espanhol; otimizações adicionais para geração de chunks também estão em desenvolvimento. Não há multiplayer nesta versão.
+
+O mundo e as criaturas ainda usam formas voxel provisórias; a arte da Lumi está aplicada ao menu, não como personagem controlável em terceira pessoa.
 
 ## Tecnologia e preservação
 
