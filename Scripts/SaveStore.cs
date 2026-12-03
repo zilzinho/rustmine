@@ -12,6 +12,8 @@ public static class SaveStore
         public List<BlockEdit> Edits { get; set; } = [];
         public List<ItemStack> Inventory { get; set; } = [];
         public List<DroppedItemData> DroppedItems { get; set; } = [];
+        public int EquippedTool { get; set; }
+        public int ToolDurability { get; set; }
     }
 
     public sealed class BlockEdit
@@ -94,10 +96,27 @@ public static class SaveStore
         }
     }
 
-    public static void Save(uint seed, Dictionary<Vector3I, byte?> edits, IReadOnlyDictionary<byte, int> inventory, IEnumerable<DroppedItemData> droppedItems)
+    public static (byte EquippedTool, int Durability) LoadToolState(uint seed)
+    {
+        using var file = FileAccess.Open(SavePath(seed), FileAccess.ModeFlags.Read);
+        if (file is null) return (0, 0);
+        try
+        {
+            var data = JsonSerializer.Deserialize<SaveData>(file.GetAsText());
+            if (data is null || data.EquippedTool is < 0 or > byte.MaxValue) return (0, 0);
+            return ((byte)data.EquippedTool, Math.Clamp(data.ToolDurability, 0, 64));
+        }
+        catch (Exception exception)
+        {
+            GD.PushWarning($"Não foi possível ler a ferramenta equipada do mundo {seed}: {exception.Message}");
+            return (0, 0);
+        }
+    }
+
+    public static void Save(uint seed, Dictionary<Vector3I, byte?> edits, IReadOnlyDictionary<byte, int> inventory, IEnumerable<DroppedItemData> droppedItems, byte equippedTool, int toolDurability)
     {
         DirAccess.MakeDirRecursiveAbsolute(ProjectSettings.GlobalizePath("user://worlds"));
-        var data = new SaveData { Seed = seed };
+        var data = new SaveData { Seed = seed, EquippedTool = equippedTool, ToolDurability = Math.Clamp(toolDurability, 0, 64) };
         foreach (var pair in edits)
             data.Edits.Add(new BlockEdit { X = pair.Key.X, Y = pair.Key.Y, Z = pair.Key.Z, Block = pair.Value ?? -1 });
         foreach (var stack in inventory)

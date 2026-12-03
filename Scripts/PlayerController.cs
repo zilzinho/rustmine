@@ -12,13 +12,17 @@ public partial class PlayerController : CharacterBody3D
     private float _pitch = -0.22f;
     private static readonly byte[] HotbarBlocks = [VoxelWorld.Grass, VoxelWorld.Dirt, VoxelWorld.Stone, VoxelWorld.Sand, VoxelWorld.Snow, VoxelWorld.Ore, VoxelWorld.Log, VoxelWorld.Leaves];
     public const int HotbarSlotCount = 8;
+    public const int StonePickaxeMaxDurability = 64;
     private readonly Dictionary<byte, int> _inventory = [];
+    private byte _equippedTool;
+    private int _toolDurability;
     private int _selectedSlot;
     private bool _groundedLastFrame;
     private bool _mineHeld;
     private Vector3I? _breakingBlock;
     private float _breakProgress;
     private float _tapMiningCredit;
+    private Node3D _toolVisual = null!;
     public string ActionFeedback { get; private set; } = "Mira livre";
 
     public override void _Ready()
@@ -35,6 +39,21 @@ public partial class PlayerController : CharacterBody3D
         var hand = new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.09f, 0.10f, 0.16f) }, Position = new Vector3(0.36f, -0.35f, -0.42f), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
         hand.MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color("d49466"), Roughness = 1 };
         _camera.AddChild(hand);
+        _toolVisual = new Node3D { Position = new Vector3(0.42f, -0.32f, -0.48f), Rotation = new Vector3(0.3f, -0.45f, 0.35f), Visible = false };
+        _toolVisual.AddChild(new MeshInstance3D
+        {
+            Mesh = new BoxMesh { Size = new Vector3(0.075f, 0.42f, 0.075f) },
+            Position = new Vector3(0, -0.1f, 0),
+            MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color("9b7046"), Roughness = 1 }
+        });
+        _toolVisual.AddChild(new MeshInstance3D
+        {
+            Mesh = new BoxMesh { Size = new Vector3(0.34f, 0.11f, 0.13f) },
+            Position = new Vector3(0.02f, 0.12f, 0),
+            MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color("aeb9bb"), Metallic = 0.12f, Roughness = 0.78f
+            }
+        });
+        _camera.AddChild(_toolVisual);
     }
 
     public override void _UnhandledInput(InputEvent @event)
@@ -129,10 +148,12 @@ public partial class PlayerController : CharacterBody3D
             _ => 0.35f
         };
         bool pickaxeApplies = block is VoxelWorld.Stone or VoxelWorld.Ore;
-        if (pickaxeApplies && _inventory.GetValueOrDefault(VoxelWorld.StonePickaxe) > 0) required *= 0.3f;
+        bool pickaxeActive = pickaxeApplies && _equippedTool == VoxelWorld.StonePickaxe && _toolDurability > 0;
+        if (pickaxeActive) required *= 0.3f;
         if (_breakProgress >= required)
         {
             CollectBlock(position, block);
+            if (pickaxeActive) DamageEquippedTool();
             _breakingBlock = null;
             _breakProgress = 0;
         }
@@ -171,6 +192,14 @@ public partial class PlayerController : CharacterBody3D
 
     private byte SelectedBlock => HotbarBlocks[_selectedSlot];
     public IReadOnlyDictionary<byte, int> Inventory => _inventory;
+    public byte EquippedTool => _equippedTool;
+    public int ToolDurability => _toolDurability;
+    public string ToolEquipmentText => _equippedTool == VoxelWorld.StonePickaxe && _toolDurability > 0
+        ? $"Picareta de pedra equipada • Durabilidade {_toolDurability}/{StonePickaxeMaxDurability}"
+        : $"Picareta de pedra: {_inventory.GetValueOrDefault(VoxelWorld.StonePickaxe)} no inventário • não equipada";
+    public string EquippedToolHud => _equippedTool == VoxelWorld.StonePickaxe && _toolDurability > 0
+        ? $"Picareta de pedra {_toolDurability}/{StonePickaxeMaxDurability}"
+        : "Sem ferramenta equipada";
     public int SelectedCount => _inventory.GetValueOrDefault(SelectedBlock);
     public string SelectedBlockName => SelectedName(SelectedBlock);
 
@@ -222,6 +251,40 @@ public partial class PlayerController : CharacterBody3D
         return true;
     }
 
+    public bool ToggleStonePickaxe()
+    {
+        if (_equippedTool == VoxelWorld.StonePickaxe)
+        {
+            _equippedTool = 0;
+            _toolVisual.Visible = false;
+            World.MarkSaveDirty();
+            ActionFeedback = "Picareta guardada";
+            return true;
+        }
+        if (_inventory.GetValueOrDefault(VoxelWorld.StonePickaxe) <= 0) return false;
+        if (_toolDurability <= 0) _toolDurability = StonePickaxeMaxDurability;
+        _equippedTool = VoxelWorld.StonePickaxe;
+        _toolVisual.Visible = true;
+        World.MarkSaveDirty();
+        ActionFeedback = $"Picareta equipada ({_toolDurability}/{StonePickaxeMaxDurability})";
+        return true;
+    }
+
+    private void DamageEquippedTool()
+    {
+        _toolDurability = Math.Max(0, _toolDurability - 1);
+        if (_toolDurability == 0)
+        {
+            int tools = _inventory.GetValueOrDefault(VoxelWorld.StonePickaxe) - 1;
+            if (tools > 0) _inventory[VoxelWorld.StonePickaxe] = tools;
+            else _inventory.Remove(VoxelWorld.StonePickaxe);
+            _equippedTool = 0;
+            _toolVisual.Visible = false;
+            ActionFeedback = "A picareta quebrou; fabrique outra para continuar";
+        }
+        World.MarkSaveDirty();
+    }
+
     public static string GetRecipeResultName(int recipe) => GetRecipe(recipe) is { } definition ? ItemName(definition.Result) : "item";
 
     public static string GetRecipeText(int recipe, IReadOnlyDictionary<byte, int> inventory)
@@ -242,6 +305,15 @@ public partial class PlayerController : CharacterBody3D
         _inventory.Clear();
         foreach (var pair in inventory)
             if (pair.Value > 0) _inventory[pair.Key] = Math.Min(64, pair.Value);
+    }
+
+    public void LoadToolState(byte equippedTool, int durability)
+    {
+        bool ownsPickaxe = _inventory.GetValueOrDefault(VoxelWorld.StonePickaxe) > 0;
+        _equippedTool = equippedTool == VoxelWorld.StonePickaxe && ownsPickaxe ? equippedTool : (byte)0;
+        _toolDurability = ownsPickaxe ? Math.Clamp(durability, 0, StonePickaxeMaxDurability) : 0;
+        if (_equippedTool != 0 && _toolDurability == 0) _equippedTool = 0;
+        if (_toolVisual is not null) _toolVisual.Visible = _equippedTool != 0;
     }
 
     public int AddItems(byte item, int amount)

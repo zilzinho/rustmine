@@ -36,6 +36,7 @@ public partial class VoxelWorld : Node3D
     private Control _inventoryOverlay = null!;
     private readonly List<Button> _inventoryButtons = [];
     private Label _inventoryResources = null!;
+    private Button _equipToolButton = null!;
     private Control _craftingOverlay = null!;
     private readonly List<Button> _craftingButtons = [];
     private Label _craftingHint = null!;
@@ -209,7 +210,7 @@ public partial class VoxelWorld : Node3D
         {
             Item = item.Item, Count = item.Count,
             X = item.SavePosition.X, Y = item.SavePosition.Y, Z = item.SavePosition.Z
-        }));
+        }), _player.EquippedTool, _player.ToolDurability);
         _saved = true;
     }
 
@@ -297,7 +298,12 @@ public partial class VoxelWorld : Node3D
         _chunks[coordinate] = initialChunk;
         _player = new PlayerController { World = this, Position = new Vector3(_spawnPoint.X, TerrainHeight(_spawnPoint.X, _spawnPoint.Y) + 1.1f, _spawnPoint.Y) };
         AddChild(_player);
-        if (LoadExisting) _player.LoadInventory(SaveStore.LoadInventory(Seed));
+        if (LoadExisting)
+        {
+            _player.LoadInventory(SaveStore.LoadInventory(Seed));
+            var toolState = SaveStore.LoadToolState(Seed);
+            _player.LoadToolState(toolState.EquippedTool, toolState.Durability);
+        }
     }
 
     private Vector2I FindSpawn()
@@ -428,6 +434,9 @@ public partial class VoxelWorld : Node3D
         _inventoryResources = new Label { HorizontalAlignment = HorizontalAlignment.Center };
         _inventoryResources.AddThemeColorOverride("font_color", new Color("c9d6d9"));
         inventoryLayout.AddChild(_inventoryResources);
+        _equipToolButton = new Button { CustomMinimumSize = new Vector2(500, 46), FocusMode = Control.FocusModeEnum.All };
+        _equipToolButton.Pressed += TogglePickaxeEquipment;
+        inventoryLayout.AddChild(_equipToolButton);
         RefreshInventoryUi();
 
         _craftingOverlay = new ColorRect { Color = new Color(0.015f, 0.035f, 0.05f, 0.8f), Visible = false, ProcessMode = Node.ProcessModeEnum.Always };
@@ -470,7 +479,7 @@ public partial class VoxelWorld : Node3D
 
     private void UpdateHud()
     {
-        _hud.Text = $"LUMICRAFT  |  SEED {Seed}\nPosição: {Mathf.FloorToInt(_player.GlobalPosition.X)}, {Mathf.FloorToInt(_player.GlobalPosition.Y)}, {Mathf.FloorToInt(_player.GlobalPosition.Z)}\nBloco: {_player.SelectedBlockName} x{_player.SelectedCount}  •  chunks: {_chunks.Count}  •  criaturas: {GetTree().GetNodesInGroup("creatures").Count}\n{_player.AimStatus}  •  Mouse: {(Input.MouseMode == Input.MouseModeEnum.Captured ? "capturado" : "visível")}  •  {_player.ActionFeedback}";
+        _hud.Text = $"LUMICRAFT  |  SEED {Seed}\nPosição: {Mathf.FloorToInt(_player.GlobalPosition.X)}, {Mathf.FloorToInt(_player.GlobalPosition.Y)}, {Mathf.FloorToInt(_player.GlobalPosition.Z)}\nBloco: {_player.SelectedBlockName} x{_player.SelectedCount}  •  {_player.EquippedToolHud}\nChunks: {_chunks.Count}  •  criaturas: {GetTree().GetNodesInGroup("creatures").Count}\n{_player.AimStatus}  •  Mouse: {(Input.MouseMode == Input.MouseModeEnum.Captured ? "capturado" : "visível")}  •  {_player.ActionFeedback}";
         _hotbar.Text = _player.HotbarText;
     }
 
@@ -537,6 +546,15 @@ public partial class VoxelWorld : Node3D
             _inventoryButtons[slot].Text = $"{marker}{slot + 1}  {_player.GetHotbarEntryName(slot)}\n{_player.GetHotbarEntryCount(slot)} / 64";
         }
         _inventoryResources.Text = _player.OtherItemsText;
+        _equipToolButton.Text = _player.ToolEquipmentText + " • clicar para alternar";
+        _equipToolButton.Disabled = _player.Inventory.GetValueOrDefault(VoxelWorld.StonePickaxe) <= 0 && _player.EquippedTool != VoxelWorld.StonePickaxe;
+    }
+
+    private void TogglePickaxeEquipment()
+    {
+        _player.ToggleStonePickaxe();
+        RefreshInventoryUi();
+        UpdateHud();
     }
 
     private void CraftRecipe(int recipe)
