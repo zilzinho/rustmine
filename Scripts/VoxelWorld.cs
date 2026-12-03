@@ -7,6 +7,7 @@ public partial class VoxelWorld : Node3D
     public const int ChunkSize = 16;
     public const int AtlasTileCount = 9;
     public const byte Grass = 1, Dirt = 2, Stone = 3, Sand = 4, Snow = 5, Ore = 6, Log = 7, Leaves = 8;
+    public const byte Planks = 9, Sticks = 10, StonePickaxe = 11;
     private const int RenderRadius = 3;
     public uint Seed { get; set; }
     public bool LoadExisting { get; set; }
@@ -33,6 +34,10 @@ public partial class VoxelWorld : Node3D
     private Control _pauseOverlay = null!;
     private Control _inventoryOverlay = null!;
     private readonly List<Button> _inventoryButtons = [];
+    private Label _inventoryResources = null!;
+    private Control _craftingOverlay = null!;
+    private readonly List<Button> _craftingButtons = [];
+    private Label _craftingHint = null!;
 
     public StandardMaterial3D TerrainMaterial => _terrainMaterial;
 
@@ -375,7 +380,47 @@ public partial class VoxelWorld : Node3D
             _inventoryButtons.Add(itemButton);
             grid.AddChild(itemButton);
         }
+        _inventoryResources = new Label { HorizontalAlignment = HorizontalAlignment.Center };
+        _inventoryResources.AddThemeColorOverride("font_color", new Color("c9d6d9"));
+        inventoryLayout.AddChild(_inventoryResources);
         RefreshInventoryUi();
+
+        _craftingOverlay = new ColorRect { Color = new Color(0.015f, 0.035f, 0.05f, 0.8f), Visible = false, ProcessMode = Node.ProcessModeEnum.Always };
+        _craftingOverlay.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        layer.AddChild(_craftingOverlay);
+        var craftingCenter = new CenterContainer();
+        craftingCenter.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        _craftingOverlay.AddChild(craftingCenter);
+        var craftingPanel = new PanelContainer { CustomMinimumSize = new Vector2(680, 0) };
+        craftingPanel.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+        {
+            BgColor = new Color("152932"), CornerRadiusTopLeft = 16, CornerRadiusTopRight = 16,
+            CornerRadiusBottomLeft = 16, CornerRadiusBottomRight = 16,
+            ContentMarginLeft = 24, ContentMarginRight = 24, ContentMarginTop = 24, ContentMarginBottom = 24
+        });
+        craftingCenter.AddChild(craftingPanel);
+        var craftingLayout = new VBoxContainer();
+        craftingLayout.AddThemeConstantOverride("separation", 12);
+        craftingPanel.AddChild(craftingLayout);
+        var craftingTitle = new Label { Text = "RECEITAS", HorizontalAlignment = HorizontalAlignment.Center };
+        craftingTitle.AddThemeFontSizeOverride("font_size", 28);
+        craftingTitle.AddThemeColorOverride("font_color", new Color("b9f2a2"));
+        craftingLayout.AddChild(craftingTitle);
+        var craftingHint = new Label { Text = "C ou Esc fecha", HorizontalAlignment = HorizontalAlignment.Center };
+        craftingHint.AddThemeColorOverride("font_color", new Color("c9d6d9"));
+        craftingLayout.AddChild(craftingHint);
+        for (int recipe = 0; recipe < 3; recipe++)
+        {
+            int recipeIndex = recipe;
+            var recipeButton = new Button { CustomMinimumSize = new Vector2(620, 54), FocusMode = Control.FocusModeEnum.All };
+            recipeButton.Pressed += () => CraftRecipe(recipeIndex);
+            _craftingButtons.Add(recipeButton);
+            craftingLayout.AddChild(recipeButton);
+        }
+        _craftingHint = new Label { HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        _craftingHint.AddThemeColorOverride("font_color", new Color("f3d79b"));
+        craftingLayout.AddChild(_craftingHint);
+        RefreshCraftingUi();
     }
 
     private void UpdateHud()
@@ -386,9 +431,9 @@ public partial class VoxelWorld : Node3D
 
     public void TogglePause()
     {
-        if (_inventoryOverlay.Visible)
+        if (_inventoryOverlay.Visible || _craftingOverlay.Visible)
         {
-            CloseInventory();
+            ClosePanels();
             return;
         }
         bool pause = !_pauseOverlay.Visible;
@@ -399,7 +444,7 @@ public partial class VoxelWorld : Node3D
 
     public void ToggleInventory()
     {
-        if (_pauseOverlay.Visible) return;
+        if (_pauseOverlay.Visible || _craftingOverlay.Visible) return;
         bool open = !_inventoryOverlay.Visible;
         _inventoryOverlay.Visible = open;
         if (open) RefreshInventoryUi();
@@ -410,6 +455,24 @@ public partial class VoxelWorld : Node3D
     private void CloseInventory()
     {
         _inventoryOverlay.Visible = false;
+        GetTree().Paused = false;
+        Input.MouseMode = Input.MouseModeEnum.Captured;
+    }
+
+    public void ToggleCrafting()
+    {
+        if (_pauseOverlay.Visible || _inventoryOverlay.Visible) return;
+        bool open = !_craftingOverlay.Visible;
+        _craftingOverlay.Visible = open;
+        if (open) RefreshCraftingUi();
+        GetTree().Paused = open;
+        Input.MouseMode = open ? Input.MouseModeEnum.Visible : Input.MouseModeEnum.Captured;
+    }
+
+    private void ClosePanels()
+    {
+        _inventoryOverlay.Visible = false;
+        _craftingOverlay.Visible = false;
         GetTree().Paused = false;
         Input.MouseMode = Input.MouseModeEnum.Captured;
     }
@@ -427,6 +490,24 @@ public partial class VoxelWorld : Node3D
         {
             string marker = _player.IsHotbarSlotSelected(slot) ? "✓ " : "";
             _inventoryButtons[slot].Text = $"{marker}{slot + 1}  {_player.GetHotbarEntryName(slot)}\n{_player.GetHotbarEntryCount(slot)} / 64";
+        }
+        _inventoryResources.Text = _player.OtherItemsText;
+    }
+
+    private void CraftRecipe(int recipe)
+    {
+        bool crafted = _player.TryCraft(recipe);
+        _craftingHint.Text = crafted ? $"Feito: {PlayerController.GetRecipeResultName(recipe)}" : "Faltam materiais ou a pilha de saída está cheia.";
+        RefreshCraftingUi();
+        UpdateHud();
+    }
+
+    private void RefreshCraftingUi()
+    {
+        for (int recipe = 0; recipe < _craftingButtons.Count; recipe++)
+        {
+            _craftingButtons[recipe].Text = PlayerController.GetRecipeText(recipe, _player.Inventory);
+            _craftingButtons[recipe].Disabled = !_player.CanCraft(recipe);
         }
     }
 

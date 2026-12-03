@@ -29,6 +29,11 @@ public partial class Main : Control
             _world.ToggleInventory();
             GetViewport().SetInputAsHandled();
         }
+        else if (@event is InputEventKey recipeKey && recipeKey.Pressed && !recipeKey.Echo && recipeKey.Keycode == Key.C)
+        {
+            _world.ToggleCrafting();
+            GetViewport().SetInputAsHandled();
+        }
         else if (@event.IsActionPressed("ui_cancel"))
         {
             _world.TogglePause();
@@ -98,7 +103,7 @@ public partial class Main : Control
 
         var controls = new Label
         {
-            Text = "WASD mover • Espaço pular • Mouse olhar\nF/clique esquerdo minerar • R/clique direito colocar\n1–8 selecionar rápido • E inventário • Esc pausa",
+            Text = "WASD mover • Espaço pular • Mouse olhar\nF/clique esquerdo minerar • R/clique direito colocar\n1–8 selecionar • E inventário • C receitas • Esc pausa",
             HorizontalAlignment = HorizontalAlignment.Center,
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
             CustomMinimumSize = new Vector2(440, 0)

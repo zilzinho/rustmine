@@ -4,10 +4,12 @@ namespace LumiCraft;
 
 public partial class PlayerController : CharacterBody3D
 {
+    private sealed record RecipeDefinition((byte Item, int Count)[] Ingredients, byte Result, int ResultCount);
+
     public VoxelWorld World { get; set; } = null!;
     private Camera3D _camera = null!;
     private RayCast3D _ray = null!;
-    private float _pitch = -0.48f;
+    private float _pitch = -0.22f;
     private static readonly byte[] HotbarBlocks = [VoxelWorld.Grass, VoxelWorld.Dirt, VoxelWorld.Stone, VoxelWorld.Sand, VoxelWorld.Snow, VoxelWorld.Ore, VoxelWorld.Log, VoxelWorld.Leaves];
     public const int HotbarSlotCount = 8;
     private readonly Dictionary<byte, int> _inventory = [];
@@ -114,6 +116,48 @@ public partial class PlayerController : CharacterBody3D
         if (slot >= 0 && slot < HotbarBlocks.Length) _selectedSlot = slot;
     }
 
+    private static RecipeDefinition? GetRecipe(int recipe) => recipe switch
+    {
+        0 => new RecipeDefinition([(VoxelWorld.Log, 1)], VoxelWorld.Planks, 4),
+        1 => new RecipeDefinition([(VoxelWorld.Planks, 2)], VoxelWorld.Sticks, 4),
+        2 => new RecipeDefinition([(VoxelWorld.Stone, 3), (VoxelWorld.Sticks, 2)], VoxelWorld.StonePickaxe, 1),
+        _ => null
+    };
+
+    public bool CanCraft(int recipe)
+    {
+        var definition = GetRecipe(recipe);
+        if (definition is null || _inventory.GetValueOrDefault(definition.Result) + definition.ResultCount > 64) return false;
+        return definition.Ingredients.All(item => _inventory.GetValueOrDefault(item.Item) >= item.Count);
+    }
+
+    public bool TryCraft(int recipe)
+    {
+        var definition = GetRecipe(recipe);
+        if (definition is null || !CanCraft(recipe)) return false;
+        foreach (var item in definition.Ingredients)
+        {
+            int remaining = _inventory[item.Item] - item.Count;
+            if (remaining == 0) _inventory.Remove(item.Item);
+            else _inventory[item.Item] = remaining;
+        }
+        _inventory[definition.Result] = _inventory.GetValueOrDefault(definition.Result) + definition.ResultCount;
+        return true;
+    }
+
+    public static string GetRecipeResultName(int recipe) => GetRecipe(recipe) is { } definition ? ItemName(definition.Result) : "item";
+
+    public static string GetRecipeText(int recipe, IReadOnlyDictionary<byte, int> inventory)
+    {
+        var definition = GetRecipe(recipe);
+        if (definition is null) return "Receita desconhecida";
+        string ingredients = string.Join(" + ", definition.Ingredients.Select(item =>
+            $"{item.Count} {ItemName(item.Item)} ({inventory.GetValueOrDefault(item.Item)})"));
+        return $"{ingredients}   →   {definition.ResultCount} {ItemName(definition.Result)}";
+    }
+
+    public string OtherItemsText => $"Outros itens: Tábuas {_inventory.GetValueOrDefault(VoxelWorld.Planks)}   •   Gravetos {_inventory.GetValueOrDefault(VoxelWorld.Sticks)}   •   Picareta de pedra {_inventory.GetValueOrDefault(VoxelWorld.StonePickaxe)}";
+
     public void LoadInventory(IReadOnlyDictionary<byte, int> inventory)
     {
         _inventory.Clear();
@@ -126,6 +170,14 @@ public partial class PlayerController : CharacterBody3D
         VoxelWorld.Grass => "GRA", VoxelWorld.Dirt => "TER", VoxelWorld.Stone => "PED",
         VoxelWorld.Sand => "ARE", VoxelWorld.Snow => "NEV", VoxelWorld.Ore => "MIN",
         VoxelWorld.Log => "TRN", VoxelWorld.Leaves => "FOL", _ => "???"
+    };
+
+    private static string ItemName(byte item) => item switch
+    {
+        VoxelWorld.Grass => "Grama", VoxelWorld.Dirt => "Terra", VoxelWorld.Stone => "Pedra",
+        VoxelWorld.Sand => "Areia", VoxelWorld.Snow => "Neve", VoxelWorld.Ore => "Minério",
+        VoxelWorld.Log => "Tronco", VoxelWorld.Leaves => "Folhas", VoxelWorld.Planks => "Tábuas",
+        VoxelWorld.Sticks => "Gravetos", VoxelWorld.StonePickaxe => "Picareta de pedra", _ => "Item"
     };
 
     public string AimStatus => _ray.IsColliding() ? $"Mira: {_ray.GetCollider()?.GetType().Name}" : "Mira livre";
