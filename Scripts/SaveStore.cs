@@ -14,6 +14,7 @@ public static class SaveStore
         public List<DroppedItemData> DroppedItems { get; set; } = [];
         public int EquippedTool { get; set; }
         public int ToolDurability { get; set; }
+        public int PlayerHealth { get; set; } = 100;
     }
 
     public sealed class BlockEdit
@@ -113,10 +114,26 @@ public static class SaveStore
         }
     }
 
-    public static void Save(uint seed, Dictionary<Vector3I, byte?> edits, IReadOnlyDictionary<byte, int> inventory, IEnumerable<DroppedItemData> droppedItems, byte equippedTool, int toolDurability)
+    public static int LoadPlayerHealth(uint seed)
+    {
+        using var file = FileAccess.Open(SavePath(seed), FileAccess.ModeFlags.Read);
+        if (file is null) return 100;
+        try
+        {
+            var data = JsonSerializer.Deserialize<SaveData>(file.GetAsText());
+            return Math.Clamp(data?.PlayerHealth ?? 100, 1, 100);
+        }
+        catch (Exception exception)
+        {
+            GD.PushWarning($"Não foi possível ler a vida do jogador no mundo {seed}: {exception.Message}");
+            return 100;
+        }
+    }
+
+    public static void Save(uint seed, Dictionary<Vector3I, byte?> edits, IReadOnlyDictionary<byte, int> inventory, IEnumerable<DroppedItemData> droppedItems, byte equippedTool, int toolDurability, int playerHealth)
     {
         DirAccess.MakeDirRecursiveAbsolute(ProjectSettings.GlobalizePath("user://worlds"));
-        var data = new SaveData { Seed = seed, EquippedTool = equippedTool, ToolDurability = Math.Clamp(toolDurability, 0, 64) };
+        var data = new SaveData { Seed = seed, EquippedTool = equippedTool, ToolDurability = Math.Clamp(toolDurability, 0, 64), PlayerHealth = Math.Clamp(playerHealth, 1, 100) };
         foreach (var pair in edits)
             data.Edits.Add(new BlockEdit { X = pair.Key.X, Y = pair.Key.Y, Z = pair.Key.Z, Block = pair.Value ?? -1 });
         foreach (var stack in inventory)

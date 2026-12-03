@@ -34,6 +34,11 @@ public partial class Main : Control
             _world.ToggleCrafting();
             GetViewport().SetInputAsHandled();
         }
+        else if (@event is InputEventKey attackKey && attackKey.Pressed && !attackKey.Echo && attackKey.Keycode == Key.Q)
+        {
+            _world.TryPlayerAttack();
+            GetViewport().SetInputAsHandled();
+        }
         else if (@event.IsActionPressed("ui_cancel"))
         {
             _world.TogglePause();
@@ -103,7 +108,7 @@ public partial class Main : Control
 
         var controls = new Label
         {
-            Text = "WASD mover • Espaço pular • Mouse olhar\nF/clique esquerdo minerar • R/clique direito colocar\n1–8 selecionar • E inventário • C receitas • Esc pausa",
+            Text = "WASD mover • Espaço pular • Mouse olhar\nF/clique esquerdo minerar • Q atacar • R/clique direito colocar\n1–8 selecionar • E inventário • C receitas • Esc pausa",
             HorizontalAlignment = HorizontalAlignment.Center,
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
             CustomMinimumSize = new Vector2(440, 0)

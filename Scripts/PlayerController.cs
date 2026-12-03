@@ -13,6 +13,10 @@ public partial class PlayerController : CharacterBody3D
     private static readonly byte[] HotbarBlocks = [VoxelWorld.Grass, VoxelWorld.Dirt, VoxelWorld.Stone, VoxelWorld.Sand, VoxelWorld.Snow, VoxelWorld.Ore, VoxelWorld.Log, VoxelWorld.Leaves];
     public const int HotbarSlotCount = 8;
     public const int StonePickaxeMaxDurability = 64;
+    public const int MaxHealth = 100;
+    private int _health = MaxHealth;
+    private float _attackCooldown;
+    private float _damageCooldown;
     private readonly Dictionary<byte, int> _inventory = [];
     private byte _equippedTool;
     private int _toolDurability;
@@ -113,6 +117,8 @@ public partial class PlayerController : CharacterBody3D
 
     public override void _Process(double delta)
     {
+        _attackCooldown = Math.Max(0, _attackCooldown - (float)delta);
+        _damageCooldown = Math.Max(0, _damageCooldown - (float)delta);
         if (Input.MouseMode != Input.MouseModeEnum.Captured || GetTree().Paused)
         {
             _mineHeld = false;
@@ -192,6 +198,8 @@ public partial class PlayerController : CharacterBody3D
 
     private byte SelectedBlock => HotbarBlocks[_selectedSlot];
     public IReadOnlyDictionary<byte, int> Inventory => _inventory;
+    public int Health => _health;
+    public string HealthHud => $"Vida {_health}/{MaxHealth}";
     public byte EquippedTool => _equippedTool;
     public int ToolDurability => _toolDurability;
     public string ToolEquipmentText => _equippedTool == VoxelWorld.StonePickaxe && _toolDurability > 0
@@ -296,7 +304,7 @@ public partial class PlayerController : CharacterBody3D
         return $"{ingredients}   →   {definition.ResultCount} {ItemName(definition.Result)}";
     }
 
-    public string OtherItemsText => $"Outros itens: Tábuas {_inventory.GetValueOrDefault(VoxelWorld.Planks)}   •   Gravetos {_inventory.GetValueOrDefault(VoxelWorld.Sticks)}   •   Picareta de pedra {_inventory.GetValueOrDefault(VoxelWorld.StonePickaxe)}";
+    public string OtherItemsText => $"Outros itens: Tábuas {_inventory.GetValueOrDefault(VoxelWorld.Planks)}   •   Gravetos {_inventory.GetValueOrDefault(VoxelWorld.Sticks)}   •   Gel sombrio {_inventory.GetValueOrDefault(VoxelWorld.SlimeGel)}   •   Picareta de pedra {_inventory.GetValueOrDefault(VoxelWorld.StonePickaxe)}";
     public static string GetItemDisplayName(byte item) => ItemName(item);
     public void SetActionFeedback(string message) => ActionFeedback = message;
 
@@ -314,6 +322,31 @@ public partial class PlayerController : CharacterBody3D
         _toolDurability = ownsPickaxe ? Math.Clamp(durability, 0, StonePickaxeMaxDurability) : 0;
         if (_equippedTool != 0 && _toolDurability == 0) _equippedTool = 0;
         if (_toolVisual is not null) _toolVisual.Visible = _equippedTool != 0;
+    }
+
+    public void LoadHealth(int health) => _health = Math.Clamp(health, 1, MaxHealth);
+
+    public bool TryStartAttack()
+    {
+        if (_attackCooldown > 0 || Input.MouseMode != Input.MouseModeEnum.Captured || GetTree().Paused) return false;
+        _attackCooldown = 0.42f;
+        return World.TryHitHostile();
+    }
+
+    public void TakeDamage(int amount)
+    {
+        if (amount <= 0 || _damageCooldown > 0 || GetTree().Paused) return;
+        _damageCooldown = 0.85f;
+        _health = Math.Max(0, _health - amount);
+        World.MarkSaveDirty();
+        if (_health == 0)
+        {
+            _health = 60;
+            GlobalPosition = new Vector3(World.SpawnPosition.X, World.TerrainHeight(World.SpawnPosition.X, World.SpawnPosition.Y) + 1.1f, World.SpawnPosition.Y);
+            Velocity = Vector3.Zero;
+            ActionFeedback = "Você foi derrubado e voltou ao ponto inicial com 60 de vida";
+        }
+        else ActionFeedback = $"Recebeu {amount} de dano";
     }
 
     public int AddItems(byte item, int amount)
@@ -336,7 +369,8 @@ public partial class PlayerController : CharacterBody3D
         VoxelWorld.Grass => "Grama", VoxelWorld.Dirt => "Terra", VoxelWorld.Stone => "Pedra",
         VoxelWorld.Sand => "Areia", VoxelWorld.Snow => "Neve", VoxelWorld.Ore => "Minério",
         VoxelWorld.Log => "Tronco", VoxelWorld.Leaves => "Folhas", VoxelWorld.Planks => "Tábuas",
-        VoxelWorld.Sticks => "Gravetos", VoxelWorld.StonePickaxe => "Picareta de pedra", _ => "Item"
+        VoxelWorld.Sticks => "Gravetos", VoxelWorld.StonePickaxe => "Picareta de pedra",
+        VoxelWorld.SlimeGel => "Gel sombrio", _ => "Item"
     };
 
     public string AimStatus => _ray.IsColliding() ? $"Mira: {_ray.GetCollider()?.GetType().Name}" : "Mira livre";

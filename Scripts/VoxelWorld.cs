@@ -7,11 +7,13 @@ public partial class VoxelWorld : Node3D
     public const int ChunkSize = 16;
     public const int AtlasTileCount = 9;
     public const byte Grass = 1, Dirt = 2, Stone = 3, Sand = 4, Snow = 5, Ore = 6, Log = 7, Leaves = 8;
-    public const byte Planks = 9, Sticks = 10, StonePickaxe = 11;
+    public const byte Planks = 9, Sticks = 10, StonePickaxe = 11, SlimeGel = 12;
     private const int RenderRadius = 3;
     public uint Seed { get; set; }
     public bool LoadExisting { get; set; }
     public event Action? ReturnToMenu;
+    public Vector2I SpawnPosition => _spawnPoint;
+    public Vector3 PlayerPosition => _player is not null && IsInstanceValid(_player) ? _player.GlobalPosition : Vector3.Zero;
 
     private FastNoiseLite _surface = null!;
     private FastNoiseLite _detail = null!;
@@ -53,10 +55,11 @@ public partial class VoxelWorld : Node3D
         CreatePlayer();
         if (LoadExisting)
             foreach (var item in SaveStore.LoadDroppedItems(Seed))
-                if (item.Item is >= Grass and <= Leaves && item.Count > 0 && item.Count <= 64)
+                if (((item.Item >= Grass && item.Item <= Leaves) || item.Item == SlimeGel) && item.Count > 0 && item.Count <= 64)
                     SpawnDroppedItem(new Vector3(item.X, item.Y, item.Z), (byte)item.Item, item.Count);
         CreateInterface();
         SpawnCreatures();
+        SpawnHostileCreatures();
     }
 
     public override void _Process(double delta)
@@ -210,7 +213,7 @@ public partial class VoxelWorld : Node3D
         {
             Item = item.Item, Count = item.Count,
             X = item.SavePosition.X, Y = item.SavePosition.Y, Z = item.SavePosition.Z
-        }), _player.EquippedTool, _player.ToolDurability);
+        }), _player.EquippedTool, _player.ToolDurability, _player.Health);
         _saved = true;
     }
 
@@ -248,6 +251,62 @@ public partial class VoxelWorld : Node3D
     public void SetItemPickupFeedback(string message)
     {
         if (_player is not null && IsInstanceValid(_player)) _player.SetActionFeedback(message);
+    }
+
+    public void PlayerTakeDamage(int amount)
+    {
+        if (_player is not null && IsInstanceValid(_player)) _player.TakeDamage(amount);
+    }
+
+    public bool TryPlayerAttack() => _player is not null && IsInstanceValid(_player) && _player.TryStartAttack();
+
+    public bool TryHitHostile()
+    {
+        HostileCreature? target = null;
+        float nearest = 2.35f;
+        Vector3 forward = -_player.GlobalTransform.Basis.Z;
+        foreach (var node in GetTree().GetNodesInGroup("hostiles"))
+        {
+            if (node is not HostileCreature hostile || !IsInstanceValid(hostile)) continue;
+            Vector3 offset = hostile.GlobalPosition + Vector3.Up * 0.5f - (_player.GlobalPosition + Vector3.Up * 0.6f);
+            float distance = offset.Length();
+            if (distance > nearest || distance < 0.01f || forward.Dot(offset.Normalized()) < 0.35f) continue;
+            nearest = distance;
+            target = hostile;
+        }
+        if (target is null)
+        {
+            _player.SetActionFeedback("Golpe no ar");
+            return false;
+        }
+        target.TakeHit(1);
+        _player.SetActionFeedback("Acertou a criatura sombria");
+        return true;
+    }
+
+    public void OnHostileDefeated(HostileCreature hostile)
+    {
+        SpawnDroppedItem(hostile.GlobalPosition + Vector3.Up * 0.35f, SlimeGel, 1);
+    }
+
+    private void SpawnHostileCreatures()
+    {
+        Vector2I[] offsets = [new(18, 0), new(-18, 0), new(0, 18), new(0, -18), new(14, 14), new(-14, -14)];
+        int spawned = 0;
+        int start = (int)(Seed % (uint)offsets.Length);
+        for (int index = 0; index < offsets.Length && spawned < 2; index++)
+        {
+            Vector2I point = _spawnPoint + offsets[(start + index) % offsets.Length];
+            if (!IsSpawnClear(point.X, point.Y)) continue;
+            var enemy = new HostileCreature
+            {
+                World = this,
+                Position = new Vector3(point.X + 0.5f, TerrainHeight(point.X, point.Y) + 1, point.Y + 0.5f),
+                WanderSeed = Seed ^ unchecked((uint)(index + 1) * 0x9E3779B9u)
+            };
+            AddChild(enemy);
+            spawned++;
+        }
     }
 
     private void CreateEnvironment()
@@ -303,6 +362,7 @@ public partial class VoxelWorld : Node3D
             _player.LoadInventory(SaveStore.LoadInventory(Seed));
             var toolState = SaveStore.LoadToolState(Seed);
             _player.LoadToolState(toolState.EquippedTool, toolState.Durability);
+            _player.LoadHealth(SaveStore.LoadPlayerHealth(Seed));
         }
     }
 
@@ -479,7 +539,7 @@ public partial class VoxelWorld : Node3D
 
     private void UpdateHud()
     {
-        _hud.Text = $"LUMICRAFT  |  SEED {Seed}\nPosição: {Mathf.FloorToInt(_player.GlobalPosition.X)}, {Mathf.FloorToInt(_player.GlobalPosition.Y)}, {Mathf.FloorToInt(_player.GlobalPosition.Z)}\nBloco: {_player.SelectedBlockName} x{_player.SelectedCount}  •  {_player.EquippedToolHud}\nChunks: {_chunks.Count}  •  criaturas: {GetTree().GetNodesInGroup("creatures").Count}\n{_player.AimStatus}  •  Mouse: {(Input.MouseMode == Input.MouseModeEnum.Captured ? "capturado" : "visível")}  •  {_player.ActionFeedback}";
+        _hud.Text = $"LUMICRAFT  |  SEED {Seed}\nPosição: {Mathf.FloorToInt(_player.GlobalPosition.X)}, {Mathf.FloorToInt(_player.GlobalPosition.Y)}, {Mathf.FloorToInt(_player.GlobalPosition.Z)}\n{_player.HealthHud}  •  Bloco: {_player.SelectedBlockName} x{_player.SelectedCount}\nFerramenta: {_player.EquippedToolHud}\nChunks: {_chunks.Count}  •  criaturas: {GetTree().GetNodesInGroup("creatures").Count}\n{_player.AimStatus}  •  Mouse: {(Input.MouseMode == Input.MouseModeEnum.Captured ? "capturado" : "visível")}  •  {_player.ActionFeedback}";
         _hotbar.Text = _player.HotbarText;
     }
 

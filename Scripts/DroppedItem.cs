@@ -52,6 +52,7 @@ public partial class DroppedItem : Node3D
         VoxelWorld.Ore => new Color("d39c4c"),
         VoxelWorld.Log => new Color("a87848"),
         VoxelWorld.Leaves => new Color("71a94c"),
+        VoxelWorld.SlimeGel => new Color("a278d1"),
         _ => new Color("ded6ae")
     };
 }
