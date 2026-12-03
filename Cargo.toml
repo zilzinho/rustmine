@@ -1,0 +1,9 @@
+[package]
+name = "voxel_frontier"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+bevy = "0.15"
+noise = "0.9"
+
