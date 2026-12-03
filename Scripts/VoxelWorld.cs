@@ -33,6 +33,12 @@ public partial class VoxelWorld : Node3D
     private Label _hotbar = null!;
     private Label _crosshair = null!;
     private StandardMaterial3D _terrainMaterial = null!;
+    private Godot.Environment _environment = null!;
+    private ProceduralSkyMaterial _skyMaterial = null!;
+    private DirectionalLight3D _sun = null!;
+    private double _worldTimeSeconds;
+    private double _lastClockSaveMark;
+    private const double DayCycleSeconds = 1200.0;
     private bool _saved;
     private Control _pauseOverlay = null!;
     private Control _inventoryOverlay = null!;
@@ -50,8 +56,10 @@ public partial class VoxelWorld : Node3D
         GetTree().Root.GetWindow().CloseRequested += Save;
         ConfigureNoise();
         if (LoadExisting) foreach (var edit in SaveStore.Load(Seed)) _edits[edit.Key] = edit.Value;
+        _worldTimeSeconds = LoadExisting ? SaveStore.LoadWorldTime(Seed) : 0;
         _terrainMaterial = CreateTerrainMaterial();
         CreateEnvironment();
+        UpdateDayNight();
         CreatePlayer();
         if (LoadExisting)
             foreach (var item in SaveStore.LoadDroppedItems(Seed))
@@ -64,6 +72,13 @@ public partial class VoxelWorld : Node3D
 
     public override void _Process(double delta)
     {
+        _worldTimeSeconds += delta;
+        if (_worldTimeSeconds - _lastClockSaveMark >= 15.0)
+        {
+            _lastClockSaveMark = _worldTimeSeconds;
+            _saved = false;
+        }
+        UpdateDayNight();
         if (_player is null || !IsInstanceValid(_player)) return;
         var center = new Vector2I(Mathf.FloorToInt(_player.GlobalPosition.X / ChunkSize), Mathf.FloorToInt(_player.GlobalPosition.Z / ChunkSize));
         if (_lastCenter != center)
@@ -213,7 +228,7 @@ public partial class VoxelWorld : Node3D
         {
             Item = item.Item, Count = item.Count,
             X = item.SavePosition.X, Y = item.SavePosition.Y, Z = item.SavePosition.Z
-        }), _player.EquippedTool, _player.ToolDurability, _player.Health);
+        }), _player.EquippedTool, _player.ToolDurability, _player.Health, _worldTimeSeconds);
         _saved = true;
     }
 
@@ -312,7 +327,7 @@ public partial class VoxelWorld : Node3D
 
     private void CreateEnvironment()
     {
-        var environment = new Godot.Environment
+        _environment = new Godot.Environment
         {
             BackgroundMode = Godot.Environment.BGMode.Sky,
             AmbientLightSource = Godot.Environment.AmbientSource.Color,
@@ -320,10 +335,38 @@ public partial class VoxelWorld : Node3D
             AmbientLightEnergy = 0.7f,
             TonemapMode = Godot.Environment.ToneMapper.Filmic
         };
-        var sky = new Sky { SkyMaterial = new ProceduralSkyMaterial { SkyTopColor = new Color("3976a7"), SkyHorizonColor = new Color("c8d8cb"), GroundBottomColor = new Color("253342"), GroundHorizonColor = new Color("b9c9b5") } };
-        environment.Sky = sky;
-        AddChild(new WorldEnvironment { Environment = environment });
-        AddChild(new DirectionalLight3D { Rotation = new Vector3(Mathf.DegToRad(-48), Mathf.DegToRad(32), 0), LightEnergy = 1.3f, ShadowEnabled = true });
+        _skyMaterial = new ProceduralSkyMaterial { SkyTopColor = new Color("3976a7"), SkyHorizonColor = new Color("c8d8cb"), GroundBottomColor = new Color("253342"), GroundHorizonColor = new Color("b9c9b5") };
+        _environment.Sky = new Sky { SkyMaterial = _skyMaterial };
+        AddChild(new WorldEnvironment { Environment = _environment });
+        _sun = new DirectionalLight3D { Rotation = new Vector3(Mathf.DegToRad(-48), Mathf.DegToRad(32), 0), LightEnergy = 1.3f, ShadowEnabled = true };
+        AddChild(_sun);
+    }
+
+    private void UpdateDayNight()
+    {
+        double phase = (_worldTimeSeconds / DayCycleSeconds + 0.25) % 1.0;
+        double angle = phase * Math.PI * 2.0;
+        float elevation = (float)Math.Sin(angle);
+        float daylight = Mathf.SmoothStep(-0.16f, 0.14f, elevation);
+        float elevationAngle = Mathf.Asin(Mathf.Clamp(elevation, -1f, 1f));
+        _sun.Rotation = new Vector3(-elevationAngle, (float)(phase * Mathf.Tau), 0);
+        _sun.LightEnergy = Mathf.Lerp(0.035f, 1.3f, daylight);
+        _environment.AmbientLightColor = new Color("263550").Lerp(new Color("b8d1d8"), daylight);
+        _environment.AmbientLightEnergy = Mathf.Lerp(0.22f, 0.7f, daylight);
+        _skyMaterial.SkyTopColor = new Color("101a36").Lerp(new Color("3976a7"), daylight);
+        _skyMaterial.SkyHorizonColor = new Color("493b5b").Lerp(new Color("c8d8cb"), daylight);
+        _skyMaterial.GroundBottomColor = new Color("111827").Lerp(new Color("253342"), daylight);
+        _skyMaterial.GroundHorizonColor = new Color("4a4056").Lerp(new Color("b9c9b5"), daylight);
+    }
+
+    private string ClockText
+    {
+        get
+        {
+            double phase = (_worldTimeSeconds / DayCycleSeconds + 0.25) % 1.0;
+            int minuteOfDay = (int)(phase * 24.0 * 60.0);
+            return $"Dia {1 + (int)(_worldTimeSeconds / DayCycleSeconds)} • {minuteOfDay / 60:00}:{minuteOfDay % 60:00}";
+        }
     }
 
     private StandardMaterial3D CreateTerrainMaterial()
@@ -540,7 +583,7 @@ public partial class VoxelWorld : Node3D
 
     private void UpdateHud()
     {
-        _hud.Text = $"LUMICRAFT  |  SEED {Seed}\nPosição: {Mathf.FloorToInt(_player.GlobalPosition.X)}, {Mathf.FloorToInt(_player.GlobalPosition.Y)}, {Mathf.FloorToInt(_player.GlobalPosition.Z)}\n{_player.HealthHud}  •  Bloco: {_player.SelectedBlockName} x{_player.SelectedCount}\nFerramenta: {_player.EquippedToolHud}\nChunks: {_chunks.Count}  •  criaturas: {GetTree().GetNodesInGroup("creatures").Count}\n{_player.AimStatus}  •  Mouse: {(Input.MouseMode == Input.MouseModeEnum.Captured ? "capturado" : "visível")}  •  {_player.ActionFeedback}";
+        _hud.Text = $"LUMICRAFT  |  SEED {Seed}  •  {ClockText}\nPosição: {Mathf.FloorToInt(_player.GlobalPosition.X)}, {Mathf.FloorToInt(_player.GlobalPosition.Y)}, {Mathf.FloorToInt(_player.GlobalPosition.Z)}\n{_player.HealthHud}  •  Bloco: {_player.SelectedBlockName} x{_player.SelectedCount}\nFerramenta: {_player.EquippedToolHud}\nChunks: {_chunks.Count}  •  criaturas: {GetTree().GetNodesInGroup("creatures").Count}\n{_player.AimStatus}  •  Mouse: {(Input.MouseMode == Input.MouseModeEnum.Captured ? "capturado" : "visível")}  •  {_player.ActionFeedback}";
         _hotbar.Text = _player.HotbarText;
     }
 

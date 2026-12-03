@@ -15,6 +15,7 @@ public static class SaveStore
         public int EquippedTool { get; set; }
         public int ToolDurability { get; set; }
         public int PlayerHealth { get; set; } = 100;
+        public double WorldTimeSeconds { get; set; }
     }
 
     public sealed class BlockEdit
@@ -130,10 +131,26 @@ public static class SaveStore
         }
     }
 
-    public static void Save(uint seed, Dictionary<Vector3I, byte?> edits, IReadOnlyDictionary<byte, int> inventory, IEnumerable<DroppedItemData> droppedItems, byte equippedTool, int toolDurability, int playerHealth)
+    public static double LoadWorldTime(uint seed)
+    {
+        using var file = FileAccess.Open(SavePath(seed), FileAccess.ModeFlags.Read);
+        if (file is null) return 0;
+        try
+        {
+            var data = JsonSerializer.Deserialize<SaveData>(file.GetAsText());
+            return Math.Clamp(data?.WorldTimeSeconds ?? 0, 0, 86_400_000);
+        }
+        catch (Exception exception)
+        {
+            GD.PushWarning($"Não foi possível ler o horário do mundo {seed}: {exception.Message}");
+            return 0;
+        }
+    }
+
+    public static void Save(uint seed, Dictionary<Vector3I, byte?> edits, IReadOnlyDictionary<byte, int> inventory, IEnumerable<DroppedItemData> droppedItems, byte equippedTool, int toolDurability, int playerHealth, double worldTimeSeconds)
     {
         DirAccess.MakeDirRecursiveAbsolute(ProjectSettings.GlobalizePath("user://worlds"));
-        var data = new SaveData { Seed = seed, EquippedTool = equippedTool, ToolDurability = Math.Clamp(toolDurability, 0, 64), PlayerHealth = Math.Clamp(playerHealth, 1, 100) };
+        var data = new SaveData { Seed = seed, EquippedTool = equippedTool, ToolDurability = Math.Clamp(toolDurability, 0, 64), PlayerHealth = Math.Clamp(playerHealth, 1, 100), WorldTimeSeconds = Math.Clamp(worldTimeSeconds, 0, 86_400_000) };
         foreach (var pair in edits)
             data.Edits.Add(new BlockEdit { X = pair.Key.X, Y = pair.Key.Y, Z = pair.Key.Z, Block = pair.Value ?? -1 });
         foreach (var stack in inventory)

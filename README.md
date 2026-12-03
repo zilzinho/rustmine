@@ -42,6 +42,7 @@ O executável Godot precisa ser a edição .NET, não a edição padrão. O dire
 - Criaturas sombrias hostis perseguem e atacam de perto; podem ser derrotadas com o ataque corpo a corpo e deixam gel curativo.
 - Vida do jogador visível no HUD, dano com breve intervalo de proteção e retorno ao ponto inicial ao ser derrubado; a vida é salva junto com o mundo.
 - Carregamento e descarregamento gradual de chunks ao explorar.
+- Ciclo visual de dia e noite com iluminação e cores do céu dinâmicas; cada dia dura 20 minutos reais e o horário é salvo por mundo.
 - Personagem em primeira pessoa com gravidade, colisão, pulo e corrida.
 - Mineração com tempo por tipo de bloco, progresso no HUD e colocação com seleção direta na grade voxel.
 - Inventário inicial com oito pilhas de blocos, pilhas de até 64 e consumo ao colocar blocos.
@@ -66,9 +67,10 @@ O mundo e as criaturas ainda usam formas voxel provisórias; a arte da Lumi est�
 
 ## Próximos passos
 
-1. Completar a validação da experiência inicial, combate e cura em uma sessão gráfica no Windows.
-2. Ampliar a sobrevivência com mais criaturas, itens, receitas e progressão de ferramentas.
-3. Fortalecer salvamento de mundos e adicionar configurações de jogo.
-4. Melhorar modelos, animações, sons e direção visual original do projeto.
-5. Medir a geração de chunks e otimizar os pontos que afetem computadores modestos.
-6. Só depois avaliar multiplayer próprio.
+1. Validar visualmente o ciclo dia/noite, combate e cura em uma sessão gráfica no Windows.
+2. Dar efeitos de jogo ao horário, como comportamento diferente das criaturas durante a noite.
+3. Ampliar a sobrevivência com mais criaturas, itens, receitas e progressão de ferramentas.
+4. Fortalecer salvamento de mundos e adicionar configurações de jogo.
+5. Melhorar modelos, animações, sons e direção visual original do projeto.
+6. Medir a geração de chunks e otimizar os pontos que afetem computadores modestos.
+7. Só depois avaliar multiplayer próprio.
