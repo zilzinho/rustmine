@@ -1,0 +1,15 @@
+C:\Users\winlu\.codex\visualizations\2026\12\03\01a23c61-b6a9-7143-9144-92d1d05fa583\Launcher\obj\Release\net8.0\win-x64\LumiCraftLauncher.GeneratedMSBuildEditorConfig.editorconfig
+C:\Users\winlu\.codex\visualizations\2026\12\03\01a23c61-b6a9-7143-9144-92d1d05fa583\Launcher\obj\Release\net8.0\win-x64\LumiCraftLauncher.AssemblyInfoInputs.cache
+C:\Users\winlu\.codex\visualizations\2026\12\03\01a23c61-b6a9-7143-9144-92d1d05fa583\Launcher\obj\Release\net8.0\win-x64\LumiCraftLauncher.AssemblyInfo.cs
+C:\Users\winlu\.codex\visualizations\2026\12\03\01a23c61-b6a9-7143-9144-92d1d05fa583\Launcher\obj\Release\net8.0\win-x64\LumiCraftLauncher.csproj.CoreCompileInputs.cache
+C:\Users\winlu\.codex\visualizations\2026\12\03\01a23c61-b6a9-7143-9144-92d1d05fa583\Launcher\obj\Release\net8.0\win-x64\LumiCraftLauncher.sourcelink.json
+C:\Users\winlu\.codex\visualizations\2026\12\03\01a23c61-b6a9-7143-9144-92d1d05fa583\Launcher\obj\Release\net8.0\win-x64\LumiCraftLauncher.genruntimeconfig.cache
+C:\Users\winlu\.codex\visualizations\2026\12\03\01a23c61-b6a9-7143-9144-92d1d05fa583\Launcher\bin\Release\net8.0\win-x64\LumiCraft.exe
+C:\Users\winlu\.codex\visualizations\2026\12\03\01a23c61-b6a9-7143-9144-92d1d05fa583\Launcher\bin\Release\net8.0\win-x64\LumiCraft.deps.json
+C:\Users\winlu\.codex\visualizations\2026\12\03\01a23c61-b6a9-7143-9144-92d1d05fa583\Launcher\bin\Release\net8.0\win-x64\LumiCraft.runtimeconfig.json
+C:\Users\winlu\.codex\visualizations\2026\12\03\01a23c61-b6a9-7143-9144-92d1d05fa583\Launcher\bin\Release\net8.0\win-x64\LumiCraft.dll
+C:\Users\winlu\.codex\visualizations\2026\12\03\01a23c61-b6a9-7143-9144-92d1d05fa583\Launcher\bin\Release\net8.0\win-x64\LumiCraft.pdb
+C:\Users\winlu\.codex\visualizations\2026\12\03\01a23c61-b6a9-7143-9144-92d1d05fa583\Launcher\obj\Release\net8.0\win-x64\LumiCraft.dll
+C:\Users\winlu\.codex\visualizations\2026\12\03\01a23c61-b6a9-7143-9144-92d1d05fa583\Launcher\obj\Release\net8.0\win-x64\refint\LumiCraft.dll
+C:\Users\winlu\.codex\visualizations\2026\12\03\01a23c61-b6a9-7143-9144-92d1d05fa583\Launcher\obj\Release\net8.0\win-x64\LumiCraft.pdb
+C:\Users\winlu\.codex\visualizations\2026\12\03\01a23c61-b6a9-7143-9144-92d1d05fa583\Launcher\obj\Release\net8.0\win-x64\ref\LumiCraft.dll

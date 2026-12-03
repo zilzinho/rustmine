@@ -1,5 +1,6 @@
 /.godot/
 /bin/
+/dist/
 /obj/
 /.vs/
 /.idea/

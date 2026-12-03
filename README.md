@@ -5,7 +5,7 @@ LumiCraft é um sandbox voxel original em desenvolvimento. A nova versão usa Go
 ## Executar no Windows
 
 1. Instale a versão **.NET** do [Godot 4.7.2](https://godotengine.org/download/windows/) e o [.NET SDK 8 ou mais recente](https://dotnet.microsoft.com/download/dotnet/8.0).
-2. Abra `project.godot` no Godot .NET, espere a compilação inicial dos scripts e pressione **F6/F5** ou o botão Executar.
+2. Abra `dist/LumiCraft.exe` para iniciar o jogo neste computador, ou abra `project.godot` no Godot .NET e pressione **F6/F5**.
 
 Pela linha de comando, com o executável da edição .NET no `PATH`:
 
@@ -13,6 +13,8 @@ Pela linha de comando, com o executável da edição .NET no `PATH`:
 dotnet build LumiCraft.csproj
 godot --path .
 ```
+
+Para recriar o inicializador Windows, execute `dotnet publish Launcher/LumiCraftLauncher.csproj -c Release -o dist`. Ele procura o Godot .NET instalado em `%LOCALAPPDATA%\LumiCraftTools` ou no `PATH` e abre a pasta do projeto. O inicializador depende do Godot .NET e do projeto ao lado; não é um pacote autônomo para outro computador.
 
 O executável Godot precisa ser a edição .NET, não a edição padrão. O diretório `target` contém saídas locais do antigo Cargo e fica oculto do importador do Godot.
 
